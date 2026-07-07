@@ -1,0 +1,15 @@
+bin/
+obj/
+
+.git
+.gitignore
+.vscode
+.idea
+
+*.user
+*.suo
+*.swp
+
+Dockerfile
+dockerfile
+.dockerignore

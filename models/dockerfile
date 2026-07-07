@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+
+# Imagen oficial de Python 3.12
+FROM python:3.12-slim
+
+# Variables de entorno
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Directorio de trabajo
+WORKDIR /app
+
+# Dependencias necesarias para TensorFlow y Pillow
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc \
+    g++ \
+    libglib2.0-0 \
+    libgl1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Usuario sin privilegios para ejecutar la API.
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin appuser
+
+# Copiar únicamente los requirements primero
+COPY --chown=appuser:appuser requirements.txt .
+
+# Actualizar pip e instalar dependencias
+RUN python -m pip install --upgrade pip && \
+    pip install -r requirements.txt
+
+# Copiar el resto del proyecto
+COPY --chown=appuser:appuser . .
+
+USER appuser
+
+# Puerto de FastAPI
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fsS http://localhost:8000/health || exit 1
+
+# Ejecutar la aplicación
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

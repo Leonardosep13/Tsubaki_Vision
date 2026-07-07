@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1
+
+# -----------------------------
+# Base image
+# -----------------------------
+FROM node:24.18-alpine AS base
+WORKDIR /app
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable && mkdir -p /pnpm && chown -R node:node /pnpm /app
+
+# -----------------------------
+# Development stage (Vite dev server)
+# Build with: docker build --target dev -t frontend-dev -f dockerfile .
+# Run with:   docker run --rm -it -p 5173:5173 frontend-dev
+# -----------------------------
+FROM base AS dev
+
+USER node
+
+# Copy only dependency manifests first for better layer caching.
+COPY --chown=node:node package.json pnpm-lock.yaml* ./
+RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+
+COPY --chown=node:node . .
+EXPOSE 5173
+
+# Vite must listen on all interfaces inside the container.
+CMD ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]
+
+# -----------------------------
+# Build stage (production assets)
+# -----------------------------
+FROM base AS build
+
+USER node
+
+COPY --chown=node:node package.json pnpm-lock.yaml* ./
+RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+
+COPY --chown=node:node . .
+RUN pnpm build
+
+# -----------------------------
+# Production stage (Nginx serving dist)
+# Build with: docker build --target prod -t frontend-prod -f dockerfile .
+# Run with:   docker run --rm -p 8080:80 frontend-prod
+# -----------------------------
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
+
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 8080
+
+CMD ["nginx", "-g", "daemon off;"]

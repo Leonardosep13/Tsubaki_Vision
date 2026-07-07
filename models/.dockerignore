@@ -1,0 +1,16 @@
+.env
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.git/
+.gitignore
+README.md
+.mypy_cache/
+.ruff_cache/
+.coverage
+*.log
+*.sqlite3

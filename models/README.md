@@ -20,6 +20,22 @@ O con uvicorn directamente:
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+## Docker
+
+Construir la imagen desde la carpeta `Models`:
+
+```bash
+docker build -t derma-classifier -f dockerfile .
+```
+
+Ejecutar el contenedor usando variables del archivo `.env` solo en runtime:
+
+```bash
+docker run --rm -p 8000:8000 --env-file .env derma-classifier
+```
+
+Nota: `.env` no se copia a la imagen (está ignorado por `.dockerignore`).
+
 ## Estructura del Proyecto
 
 ```text
@@ -99,7 +115,7 @@ with open("imagen.jpg", "rb") as img:
     response = requests.post("http://localhost:8000/predict", files=files)
     result = response.json()
 
-  print(f"Opinion: {result['opinion']}")
+print(f"Opinion: {result['opinion']}")
 ```
 
 ## Interfaz Web
