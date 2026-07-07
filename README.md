@@ -63,6 +63,7 @@ docker compose down -v
 
 ```bash
 cd backend
+dotnet restore
 dotnet run
 # → http://localhost:8080
 ```
