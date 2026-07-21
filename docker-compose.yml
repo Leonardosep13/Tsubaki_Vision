@@ -1,36 +1,6 @@
 name: modular
 
 services:
-  backend:
-    build:
-      context: ./backend
-      dockerfile: dockerfile
-    container_name: backend-api
-    ports:
-      - "8080:8080"
-    networks:
-      - app-net
-    restart: unless-stopped
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: dockerfile
-      target: dev
-    container_name: frontend-dev
-    ports:
-      - "5173:5173"
-    volumes:
-      # Source code bind-mounts for Vite hot reload
-      - ./frontend/src:/app/src
-      - ./frontend/index.html:/app/index.html
-      - ./frontend/vite.config.js:/app/vite.config.js
-    networks:
-      - app-net
-    depends_on:
-      - backend
-    restart: unless-stopped
-
   models:
     build:
       context: ./models
