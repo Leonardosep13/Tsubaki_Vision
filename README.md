@@ -5,24 +5,23 @@ Aplicación full-stack compuesta por tres servicios independientes:
 | Servicio | Tecnología | Puerto |
 |---|---|---|
 | `backend` | .NET 10 / ASP.NET Core | 8080 |
-| `frontend` | React 19 + Vite / pnpm | 5173 |
+| `frontend` | Next.js 15 / npm | 3000 |
 | `models` | Python 3.12 / FastAPI + TensorFlow | 8000 |
 
 ---
 
-## Con Docker (recomendado)
+## Docker (solo Models)
+
+El servicio `models` cuenta con soporte Docker. El backend y el frontend se ejecutan de forma local.
 
 ### Requisitos
 - [Docker](https://docs.docker.com/get-docker/) con Compose v2
 
-### Levantar todos los servicios
+### Levantar el servicio de modelos
 
 ```bash
 docker compose up --build
 ```
-
-Primera vez descarga imágenes base y compila; las siguientes usa caché. Los volúmenes
-`pnpm-store` y `frontend-modules` persisten las dependencias de Node entre reinicios.
 
 ### Comandos útiles
 
@@ -30,33 +29,26 @@ Primera vez descarga imágenes base y compila; las siguientes usa caché. Los vo
 # Levantar en segundo plano
 docker compose up -d --build
 
-# Ver logs de un servicio
-docker compose logs -f backend
-docker compose logs -f frontend
+# Ver logs
 docker compose logs -f models
 
-# Parar todo
+# Parar
 docker compose down
-
-# Parar y borrar volúmenes (reinstala dependencias en el próximo up)
-docker compose down -v
 ```
 
 ### URLs
 
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8080
 - Models API: http://localhost:8000
 - Models health: http://localhost:8000/health
 
 ---
 
-## Sin Docker
+## Ejecución local
 
 ### Requisitos
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Node.js 20+](https://nodejs.org) y [pnpm](https://pnpm.io/installation)
+- [Node.js 20+](https://nodejs.org) y [npm](https://www.npmjs.com/)
 - [Python 3.12](https://www.python.org/downloads/)
 
 ### 1 · Backend
@@ -72,9 +64,9 @@ dotnet run
 
 ```bash
 cd frontend
-pnpm install
-pnpm dev
-# → http://localhost:5173
+npm install
+npm run dev
+# → http://localhost:3000
 ```
 
 ### 3 · Models
