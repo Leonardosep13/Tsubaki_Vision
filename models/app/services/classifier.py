@@ -143,7 +143,7 @@ class KerasImageClassifier:
             "Analiza la imagen, la clase predicha y las probabilidades del clasificador dermatologico. Especifica si estas de acuerdo o no con la prediccion y justifica tu respuesta. "
             "Responde en español"
             "Incluye: nivel de confianza (alto/medio/bajo), dale las recomendaciones al especialista sobre la prediccion y si es necesario realizar pruebas adicionales. "
-            "Aclara que no sustituye evaluacion profesional.\n\n"
+            "Aclara que no sustituye evaluacion profesional. Finalmente deberas responder en formato json con los siguientes campos: opinion, nivel_confianza, recomendaciones\n\n"
             f"Clase predicha: {predicted_class}\n"
             f"Confianza de clase predicha: {confidence}\n"
             f"Probabilidades por clase: {probabilities}"
