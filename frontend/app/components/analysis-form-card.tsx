@@ -1,0 +1,152 @@
+"use client";
+
+import type { FormEvent, ReactNode } from "react";
+
+type AnalysisFormCardProps = {
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  formMessage: string;
+  children?: ReactNode;
+};
+
+export function AnalysisFormCard({
+  onSubmit,
+  formMessage,
+  children,
+}: AnalysisFormCardProps) {
+  return (
+    <section className="rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">Información del análisis</h2>
+          <p className="mt-1 text-sm text-zinc-500">
+            Datos generales para contextualizar el resultado
+          </p>
+        </div>
+        <span className="rounded-full bg-[#FBE1E1] px-3 py-1 text-xs font-medium text-[#A24D4D]">
+          Paso 2
+        </span>
+      </div>
+
+      <form className="mt-6 space-y-5" onSubmit={onSubmit}>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="patient-name"
+              className="mb-2 block text-sm font-medium text-zinc-700"
+            >
+              Nombre del paciente
+            </label>
+            <input
+              id="patient-name"
+              name="patientName"
+              type="text"
+              required
+              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+              placeholder="Nombre completo"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="patient-age"
+              className="mb-2 block text-sm font-medium text-zinc-700"
+            >
+              Edad
+            </label>
+            <input
+              id="patient-age"
+              name="patientAge"
+              type="number"
+              min="1"
+              max="120"
+              required
+              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+              placeholder="Ej. 28"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="skin-zone"
+            className="mb-2 block text-sm font-medium text-zinc-700"
+          >
+            Zona de la piel
+          </label>
+          <select
+            id="skin-zone"
+            name="skinZone"
+            required
+            defaultValue=""
+            className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+          >
+            <option value="" disabled>
+              Selecciona una zona
+            </option>
+            <option value="rostro">Rostro</option>
+            <option value="cuello">Cuello</option>
+            <option value="torso">Torso</option>
+            <option value="brazos">Brazos</option>
+            <option value="piernas">Piernas</option>
+            <option value="otra">Otra</option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="symptoms"
+            className="mb-2 block text-sm font-medium text-zinc-700"
+          >
+            Síntomas observados
+          </label>
+          <input
+            id="symptoms"
+            name="symptoms"
+            type="text"
+            className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+            placeholder="Ej. irritación, cambio de color, picazón"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="notes"
+            className="mb-2 block text-sm font-medium text-zinc-700"
+          >
+            Notas adicionales
+          </label>
+          <textarea
+            id="notes"
+            name="notes"
+            rows={5}
+            className="w-full resize-none rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+            placeholder="Agrega información relevante para el análisis..."
+          />
+        </div>
+
+        {formMessage && (
+          <p
+            role="status"
+            className="rounded-xl bg-[#FBE1E1] px-4 py-3 text-sm text-[#8E4545]"
+          >
+            {formMessage}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          className="w-full rounded-xl bg-[#E17171] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#C95F5F] focus:ring-4 focus:ring-[#E17171]/25 focus:outline-none"
+        >
+          Preparar análisis
+        </button>
+
+        {children}
+
+        <p className="text-center text-xs leading-5 text-zinc-500">
+          Esta herramienta brinda apoyo informativo y no sustituye la evaluación
+          de un profesional de la salud.
+        </p>
+      </form>
+    </section>
+  );
+}

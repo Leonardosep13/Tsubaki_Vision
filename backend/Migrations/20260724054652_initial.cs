@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace backend.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class initial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -42,6 +42,10 @@ namespace backend.Migrations
                     ImageUrl = table.Column<string>(type: "text", nullable: false),
                     AiFeedback = table.Column<string>(type: "jsonb", nullable: false),
                     PercentDangerLevel = table.Column<decimal>(type: "numeric(5,4)", nullable: false),
+                    Age = table.Column<string>(type: "text", nullable: false),
+                    Zone = table.Column<string>(type: "text", nullable: false),
+                    Syntoms = table.Column<string>(type: "text", nullable: false),
+                    AddtionalInfo = table.Column<string>(type: "text", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UserProfileId = table.Column<int>(type: "integer", nullable: false)

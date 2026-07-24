@@ -1,35 +1,36 @@
 using backend.Models;
+using backend.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
 {
     public class UserProfileRepository : IUserProfileRepository
     {
-        private readonly AplicationDbContext _context;
+        private readonly ApplicationDbContext db;
 
-        public UserProfileRepository(AplicationDbContext context)
+        public UserProfileRepository(ApplicationDbContext context)
         {
-            _context = context;
+            this.db = context;
         }
 
         public async Task<User_Profile?> GetByAuthUserIdAsync(Guid authUserId)
-            => await _context.UserProfiles.FirstOrDefaultAsync(u => u.AuthUserId == authUserId);
+            => await this.db.UserProfiles.FirstOrDefaultAsync(u => u.AuthUserId == authUserId);
 
         public async Task<User_Profile?> GetByIdAsync(int id)
-            => await _context.UserProfiles.FindAsync(id);
+            => await this.db.UserProfiles.FindAsync(id);
 
         public async Task<User_Profile> CreateAsync(User_Profile profile)
         {
-            _context.UserProfiles.Add(profile);
-            await _context.SaveChangesAsync();
+            this.db.UserProfiles.Add(profile);
+            await this.db.SaveChangesAsync();
             return profile;
         }
 
         public async Task<User_Profile> UpdateAsync(User_Profile profile)
         {
             profile.UpdatedAt = DateTime.UtcNow;
-            _context.UserProfiles.Update(profile);
-            await _context.SaveChangesAsync();
+            this.db.UserProfiles.Update(profile);
+            await this.db.SaveChangesAsync();
             return profile;
         }
     }

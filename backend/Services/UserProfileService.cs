@@ -18,11 +18,11 @@ namespace backend.Services
 
         public async Task<UserProfileDto> GetOrCreateProfileAsync(Guid authUserId, string email, string? name, string? lastName, string? profilePicture)
         {
-            var existing = await _repository.GetByAuthUserIdAsync(authUserId);
+            User_Profile? existing = await _repository.GetByAuthUserIdAsync(authUserId);
             if (existing != null)
                 return _mapper.Map<UserProfileDto>(existing);
 
-            var profile = new User_Profile
+            User_Profile profile = new User_Profile
             {
                 UserProfileId = 0,
                 Email = email,
@@ -35,13 +35,13 @@ namespace backend.Services
                 UpdatedAt = DateTime.UtcNow
             };
 
-            var created = await _repository.CreateAsync(profile);
+            User_Profile created = await _repository.CreateAsync(profile);
             return _mapper.Map<UserProfileDto>(created);
         }
 
         public async Task<UserProfileDto?> GetProfileByAuthUserIdAsync(Guid authUserId)
         {
-            var profile = await _repository.GetByAuthUserIdAsync(authUserId);
+            User_Profile? profile = await _repository.GetByAuthUserIdAsync(authUserId);
             return profile is null ? null : _mapper.Map<UserProfileDto>(profile);
         }
     }
