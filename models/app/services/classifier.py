@@ -1,6 +1,8 @@
 from __future__ import annotations
+import json
 import os
 import io
+from typing import Any
 from google import genai
 from google.genai import types
 from pathlib import Path
@@ -89,7 +91,7 @@ class KerasImageClassifier:
         }
         return format_to_mime.get(image_format, "image/jpeg")
 
-    def predict(self, image_bytes: bytes, filename: str | None = None) -> dict:
+    def predict(self, image_bytes: bytes, zone: str, symptoms:str, additionalInfo: str,  filename: str | None = None) -> dict:
         if not self.is_loaded:
             raise RuntimeError("Modelo no cargado")
 
@@ -121,6 +123,9 @@ class KerasImageClassifier:
             probabilities=probabilities,
             predicted_class=predicted_class,
             confidence=confidence,
+            zone=zone,
+            symptoms=symptoms,
+            additionalInfo=additionalInfo
         )
 
         return {"opinion": opinion}
@@ -131,33 +136,89 @@ class KerasImageClassifier:
         probabilities: dict[str, float],
         predicted_class: str,
         confidence: float,
-    ) -> str:
+        zone: str,
+        symptoms: str,
+        additionalInfo: str,
+    ) -> dict[str, Any]:
+
         api_key = load_api_key()
+
         if not api_key:
-            raise RuntimeError("No se encontró la clave de API para Gemini o Google")
+            raise RuntimeError(
+                "No se encontró la clave de API para Gemini o Google"
+            )
 
         client = genai.Client(api_key=api_key)
 
         prompt = (
-            "Eres un asistente medico de apoyo (no diagnostico final). "
-            "Analiza la imagen, la clase predicha y las probabilidades del clasificador dermatologico. Especifica si estas de acuerdo o no con la prediccion y justifica tu respuesta. "
-            "Responde en español"
-            "Incluye: nivel de confianza (alto/medio/bajo), dale las recomendaciones al especialista sobre la prediccion y si es necesario realizar pruebas adicionales. "
-            "Aclara que no sustituye evaluacion profesional. Finalmente deberas responder en formato json con los siguientes campos: opinion, nivel_confianza, recomendaciones\n\n"
+            "Eres un asistente médico de apoyo (no diagnóstico final). "
+            "Analiza la imagen, la clase predicha y las probabilidades "
+            "del clasificador dermatológico. "
+            "Tu opinión tiene más peso que la del clasificador, aunque debes "
+            "considerar la predicción y las probabilidades. "
+
+            "Dependiendo de si estás de acuerdo o no con el clasificador, "
+            "darás una opinión final y recomendaciones al paciente. "
+
+            "Responde en español. "
+
+            "Dale recomendaciones al paciente sobre la predicción y sobre "
+            "si es necesario realizar pruebas adicionales. "
+
+            "Aclara que no es un diagnóstico final y que el paciente debe "
+            "acudir a un especialista para una evaluación profesional. "
+
+            "Tus fuentes de información adicional a los datos ingresados "
+            "por el usuario son: Mayo Clinic, MedlinePlus, WebMD, "
+            "American Academy of Dermatology, DermNet NZ, "
+            "National Eczema Association, Skin Cancer Foundation, "
+            "American Cancer Society, Healthline y Cleveland Clinic. "
+
+            "Cualquier otra fuente de información no certificada, externa "
+            "o pseudocientífica no será considerada. "
+
+            "No inventes información ni hagas recomendaciones que no estén "
+            "respaldadas por fuentes confiables. "
+
+            "Responde únicamente con un objeto JSON válido que contenga "
+            "los siguientes campos: SkinDisease, AiFeedback y "
+            "PercentDangerLevel. "
+
+            "No utilices bloques Markdown. "
+            "No incluyas ```json ni ```.\n\n"
+
             f"Clase predicha: {predicted_class}\n"
             f"Confianza de clase predicha: {confidence}\n"
-            f"Probabilidades por clase: {probabilities}"
+            f"Probabilidades por clase: {probabilities}\n"
+            f"Zona del cuerpo: {zone}\n"
+            f"Síntomas del paciente: {symptoms}\n"
+            f"Información adicional: {additionalInfo}\n"
         )
 
         mime_type = self._infer_mime_type(image_bytes)
-        image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
+
+        image_part = types.Part.from_bytes(
+            data=image_bytes,
+            mime_type=mime_type
+        )
 
         response = client.models.generate_content(
             model=GEMINI_MODEL,
             contents=[prompt, image_part],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json"
+            ),
         )
 
         if not response.text:
-            raise RuntimeError("Gemini no devolvio texto en la respuesta")
+            raise RuntimeError(
+                "Gemini no devolvió texto en la respuesta"
+            )
 
-        return response.text.strip()
+        try:
+            return json.loads(response.text)
+
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"Gemini devolvió un JSON inválido: {response.text}"
+            ) from exc

@@ -1,5 +1,5 @@
 import os
-
+from fastapi import Form
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from app.config import Settings
@@ -39,7 +39,7 @@ async def health():
 
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
+async def predict(file: UploadFile = File(...), zone: str = Form(...), symptoms: str = Form(...), additionalInfo: str = Form(...)):
     if not classifier.is_loaded:
         raise HTTPException(status_code=503, detail="Modelo no cargado")
 
@@ -48,7 +48,7 @@ async def predict(file: UploadFile = File(...)):
 
     try:
         contents = await file.read()
-        return classifier.predict(contents, filename=file.filename)
+        return classifier.predict(contents, zone=zone, symptoms=symptoms, additionalInfo=additionalInfo, filename=file.filename)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
