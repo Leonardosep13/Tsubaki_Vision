@@ -4,7 +4,7 @@ import { ChangeEvent, FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
-import { DashboardShell } from "../components/dashboard-shell";
+import { UserLayout } from "../layouts/user-layout";
 import { ImageUploadCard } from "../components/image-upload-card";
 import { AnalysisFormCard } from "../components/analysis-form-card";
 
@@ -41,7 +41,7 @@ export function DashboardPage() {
 
   async function handleLogout() {
     await logout();
-    router.replace("/login");
+    router.replace("/auth");
     router.refresh();
   }
 
@@ -59,7 +59,7 @@ export function DashboardPage() {
   if (!user) return null;
 
   return (
-    <DashboardShell user={user} onLogout={handleLogout}>
+    <UserLayout user={user} onLogout={handleLogout}>
       <section className="mt-5 rounded-3xl bg-[#F1C7C7] p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
         <div className="mb-5">
           <p className="text-sm font-medium text-[#A24D4D]">
@@ -86,6 +86,6 @@ export function DashboardPage() {
           />
         </div>
       </section>
-    </DashboardShell>
+    </UserLayout>
   );
 }

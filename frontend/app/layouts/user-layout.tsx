@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import tsubakiLogo from "../tsubaki-logo.png";
 import type { UserProfile } from "../context/session-context";
 
-type DashboardShellProps = {
+type UserLayoutProps = {
   user: UserProfile;
   onLogout: () => void;
   children: ReactNode;
@@ -32,7 +32,7 @@ function TsubakiLogo() {
   );
 }
 
-export function DashboardShell({ user, onLogout, children }: DashboardShellProps) {
+export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
   return (
     <main className="min-h-screen bg-[#F8EEEE] px-4 py-5 text-zinc-900 sm:px-6 lg:px-10 lg:py-8">
       <div className="mx-auto max-w-7xl">

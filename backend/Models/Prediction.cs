@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace backend.Models
 {
-    public class Prediction
+    public class Prediction : ITimestampedEntity
     {
         [Key]
         public required int PredictionId { get; set; }

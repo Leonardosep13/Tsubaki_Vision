@@ -8,7 +8,6 @@ namespace backend.Models.Dtos.User_ProfileDtos
         public string LastName { get; set; } = string.Empty;
         public string ProfilePicture { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
-        public Guid AuthUserId { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
     }
