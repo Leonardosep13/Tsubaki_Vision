@@ -23,6 +23,7 @@ build/
 bin/
 obj/
 backend/auth.db
+backend/Library/
 *.user
 .vs/
 
