@@ -16,11 +16,16 @@ namespace backend.Controllers
     {
         private readonly IUserProfileService _userProfileService;
         private readonly IWebHostEnvironment _env;
+        private readonly ILogger<AuthController> _logger;
 
-        public AuthController(IUserProfileService userProfileService, IWebHostEnvironment env)
+        public AuthController(
+            IUserProfileService userProfileService,
+            IWebHostEnvironment env,
+            ILogger<AuthController> logger)
         {
             _userProfileService = userProfileService;
             _env = env;
+            _logger = logger;
         }
 
         /// <summary>
@@ -62,19 +67,27 @@ namespace backend.Controllers
         [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
         public async Task<IActionResult> SyncProfile()
         {
-            Guid? authUserId = GetAuthUserId();
-            if (authUserId is null)
-                return Unauthorized();
+            try
+            {
+                Guid? authUserId = GetAuthUserId();
+                if (authUserId is null)
+                    return Unauthorized();
 
-            string? email = User.FindFirstValue(ClaimTypes.Email)
-                            ?? User.FindFirstValue("email");
-            if (string.IsNullOrEmpty(email))
-                return Unauthorized(new { message = "Email no encontrado en el token." });
+                string? email = User.FindFirstValue(ClaimTypes.Email)
+                                ?? User.FindFirstValue("email");
+                if (string.IsNullOrEmpty(email))
+                    return Unauthorized(new { message = "Email no encontrado en el token." });
 
-            UserProfileDto profile = await _userProfileService.GetOrCreateProfileAsync(
-                authUserId.Value, email, null, null, null);
+                UserProfileDto profile = await _userProfileService.GetOrCreateProfileAsync(
+                    authUserId.Value, email, null, null, null);
 
-            return Ok(profile);
+                return Ok(profile);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al sincronizar el perfil del usuario.");
+                return StatusCode(500, new { message = "Error de conexión con la base de datos o servicio de perfil.", error = ex.Message });
+            }
         }
 
         /// <summary>
@@ -84,15 +97,23 @@ namespace backend.Controllers
         [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
         public async Task<IActionResult> GetCurrentProfile()
         {
-            Guid? authUserId = GetAuthUserId();
-            if (authUserId is null)
-                return Unauthorized();
+            try
+            {
+                Guid? authUserId = GetAuthUserId();
+                if (authUserId is null)
+                    return Unauthorized();
 
-            UserProfileDto? profile = await _userProfileService.GetProfileByAuthUserIdAsync(authUserId.Value);
-            if (profile is null)
-                return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+                UserProfileDto? profile = await _userProfileService.GetProfileByAuthUserIdAsync(authUserId.Value);
+                if (profile is null)
+                    return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
 
-            return Ok(profile);
+                return Ok(profile);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al obtener el perfil del usuario.");
+                return StatusCode(500, new { message = "Error de conexión con la base de datos o servicio de perfil.", error = ex.Message });
+            }
         }
 
         private Guid? GetAuthUserId()
