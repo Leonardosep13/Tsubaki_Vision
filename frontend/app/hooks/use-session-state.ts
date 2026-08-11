@@ -41,23 +41,25 @@ export function useSessionState(): SessionContextValue {
   }, []);
 
   const login = useCallback(async (accessToken: string) => {
-    // 1. Backend guarda el token en cookie HTTP-only
+    // 1. Mandar el token al backend Y preparar sync en paralelo.
+    //    login primero (la cookie se necesita para sync), pero hacemos signOut sin bloquear.
     const loginRes = await authApi.login(accessToken);
     if (!loginRes.ok) {
       throw new Error("No fue posible establecer la sesión.");
     }
 
-    // 2. Sincronizar/crear perfil (la cookie viaja automáticamente)
-    const syncRes = await authApi.sync();
+    // 2. Sync y signOut de Supabase local en paralelo (no esperamos signOut)
+    const [syncRes] = await Promise.all([
+      authApi.sync(),
+      supabase.auth.signOut(), // fire-and-forget — no bloquea el login
+    ]);
+
     if (!syncRes.ok) {
       throw new Error("No fue posible sincronizar el perfil.");
     }
     const profile: UserProfile = await syncRes.json();
 
-    // 3. Limpiar la sesión local de Supabase — el token ya vive en la cookie
-    await supabase.auth.signOut();
-
-    // 4. Actualizar estado
+    // 3. Actualizar estado
     setUser(profile);
   }, []);
 
