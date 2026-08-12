@@ -5,12 +5,14 @@ import type { FormEvent, ReactNode } from "react";
 type AnalysisFormCardProps = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   formMessage: string;
+  isSubmitting?: boolean;
   children?: ReactNode;
 };
 
 export function AnalysisFormCard({
   onSubmit,
   formMessage,
+  isSubmitting = false,
   children,
 }: AnalysisFormCardProps) {
   return (
@@ -135,9 +137,17 @@ export function AnalysisFormCard({
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-[#E17171] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#C95F5F] focus:ring-4 focus:ring-[#E17171]/25 focus:outline-none"
+          disabled={isSubmitting}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E17171] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#C95F5F] focus:ring-4 focus:ring-[#E17171]/25 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          Preparar análisis
+          {isSubmitting ? (
+            <>
+              <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              Analizando...
+            </>
+          ) : (
+            "Preparar análisis"
+          )}
         </button>
 
         {children}

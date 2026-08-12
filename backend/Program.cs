@@ -81,6 +81,13 @@ builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 
+var modelApiUrl = Environment.GetEnvironmentVariable("MODEL_API_URL") ?? "http://localhost:8000";
+builder.Services.AddHttpClient("ModelApi", client =>
+{
+    client.BaseAddress = new Uri(modelApiUrl);
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
