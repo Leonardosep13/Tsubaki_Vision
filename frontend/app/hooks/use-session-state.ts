@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { authApi } from "../api/auth";
+import { authApi, type SyncProfileData } from "../api/auth";
 import { supabase } from "../../lib/supabase";
 import type { SessionContextValue, UserProfile } from "../context/session-context";
 
@@ -40,20 +40,15 @@ export function useSessionState(): SessionContextValue {
     };
   }, []);
 
-  const login = useCallback(async (accessToken: string) => {
-    // 1. Mandar el token al backend Y preparar sync en paralelo.
-    //    login primero (la cookie se necesita para sync), pero hacemos signOut sin bloquear.
+  const login = useCallback(async (accessToken: string, profileData?: SyncProfileData) => {
+    // 1. Backend guarda el token en cookie HTTP-only
     const loginRes = await authApi.login(accessToken);
     if (!loginRes.ok) {
       throw new Error("No fue posible establecer la sesión.");
     }
 
-    // 2. Sync y signOut de Supabase local en paralelo (no esperamos signOut)
-    const [syncRes] = await Promise.all([
-      authApi.sync(),
-      supabase.auth.signOut(), // fire-and-forget — no bloquea el login
-    ]);
-
+    // 2. Sincronizar/crear perfil (la cookie viaja automáticamente)
+    const syncRes = await authApi.sync(profileData);
     if (!syncRes.ok) {
       throw new Error("No fue posible sincronizar el perfil.");
     }
@@ -72,5 +67,5 @@ export function useSessionState(): SessionContextValue {
     setUser(null);
   }, []);
 
-  return { user, loading, login, logout };
+  return { user, loading, login, logout, setUser };
 }

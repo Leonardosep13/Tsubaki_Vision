@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthLayout } from "../components/auth-layout";
+import { AuthLayout } from "../layouts/auth-layout";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../context/session-context";
 import { useGuest } from "../hooks/use-auth";

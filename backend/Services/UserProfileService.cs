@@ -2,6 +2,7 @@ using AutoMapper;
 using backend.Models;
 using backend.Models.Dtos.User_ProfileDtos;
 using backend.Repository;
+using Microsoft.AspNetCore.Http;
 
 namespace backend.Services
 {
@@ -9,18 +10,20 @@ namespace backend.Services
     {
         private readonly IUserProfileRepository _repository;
         private readonly IMapper _mapper;
+        private readonly ISupabaseStorageService _storageService;
 
-        public UserProfileService(IUserProfileRepository repository, IMapper mapper)
+        public UserProfileService(IUserProfileRepository repository, IMapper mapper, ISupabaseStorageService storageService)
         {
             _repository = repository;
             _mapper = mapper;
+            _storageService = storageService;
         }
 
-        public async Task<UserProfileDto> GetOrCreateProfileAsync(Guid authUserId, string email, string? name, string? lastName, string? profilePicture)
+        public async Task<UserProfileDto> GetOrCreateProfileAsync(Guid authUserId, string email, string? name, string? lastName, string? profilePicture, int age = 0)
         {
             User_Profile? existing = await _repository.GetByAuthUserIdAsync(authUserId);
             if (existing != null)
-                return _mapper.Map<UserProfileDto>(existing);
+                return await MapToDtoAsync(existing);
 
             User_Profile profile = new User_Profile
             {
@@ -29,6 +32,7 @@ namespace backend.Services
                 Name = name ?? string.Empty,
                 LastName = lastName ?? string.Empty,
                 ProfilePicture = profilePicture ?? string.Empty,
+                Age = age,
                 Role = "user",
                 AuthUserId = authUserId,
                 CreatedAt = DateTime.UtcNow,
@@ -36,13 +40,39 @@ namespace backend.Services
             };
 
             User_Profile created = await _repository.CreateAsync(profile);
-            return _mapper.Map<UserProfileDto>(created);
+            return await MapToDtoAsync(created);
         }
 
         public async Task<UserProfileDto?> GetProfileByAuthUserIdAsync(Guid authUserId)
         {
             User_Profile? profile = await _repository.GetByAuthUserIdAsync(authUserId);
-            return profile is null ? null : _mapper.Map<UserProfileDto>(profile);
+            return profile is null ? null : await MapToDtoAsync(profile);
+        }
+
+        public async Task<UserProfileDto?> UpdateProfilePictureAsync(Guid authUserId, IFormFile file)
+        {
+            User_Profile? profile = await _repository.GetByAuthUserIdAsync(authUserId);
+            if (profile is null)
+                return null;
+
+            string objectPath = await _storageService.UploadProfilePictureAsync(authUserId, file);
+            profile.ProfilePicture = objectPath;
+
+            User_Profile updated = await _repository.UpdateAsync(profile);
+            return await MapToDtoAsync(updated);
+        }
+
+        private async Task<UserProfileDto> MapToDtoAsync(User_Profile profile)
+        {
+            UserProfileDto dto = _mapper.Map<UserProfileDto>(profile);
+
+            if (!string.IsNullOrWhiteSpace(profile.ProfilePicture))
+            {
+                dto.ProfilePicture = await _storageService.GetProfilePictureSignedUrlAsync(profile.ProfilePicture)
+                                      ?? string.Empty;
+            }
+
+            return dto;
         }
     }
 }

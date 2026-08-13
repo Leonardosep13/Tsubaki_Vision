@@ -15,7 +15,70 @@ from app.config import Settings
 
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif"}
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.6-flash"
+
+
+def _parse_percent_danger_level(raw_value: Any) -> float:
+    """Normaliza PercentDangerLevel a un float en el rango [0, 1].
+
+    Acepta números (0-1 o 0-100), strings con '%', notación científica,
+    o valores ausentes/invalidos (retorna 0.0 en ese caso).
+    """
+    if raw_value is None:
+        return 0.0
+
+    if isinstance(raw_value, bool):
+        return 0.0
+
+    if isinstance(raw_value, (int, float)):
+        value = float(raw_value)
+    else:
+        text = str(raw_value).strip()
+        if not text:
+            return 0.0
+
+        has_percent_sign = text.endswith("%")
+        text = text.rstrip("%").strip()
+
+        try:
+            value = float(text)
+        except ValueError:
+            return 0.0
+
+        if has_percent_sign:
+            value /= 100.0
+
+    if value != value or value in (float("inf"), float("-inf")):  # NaN/inf check
+        return 0.0
+
+    if value < 0.0:
+        return 0.0
+
+    if value > 1.0 and value <= 100.0:
+        value /= 100.0
+
+    if value > 1.0:
+        return 1.0
+
+    return round(value, 4)
+
+
+def _normalize_opinion(raw: dict[str, Any], fallback_skin_disease: str = "") -> dict[str, Any]:
+    """Garantiza que el dict de opinion tenga exactamente las claves y tipos
+    que espera el backend .NET: SkinDisease (str), AiFeedback (str),
+    PercentDangerLevel (float entre 0 y 1).
+    """
+    lower_keyed = {str(key).lower(): value for key, value in raw.items()}
+
+    skin_disease = lower_keyed.get("skindisease")
+    ai_feedback = lower_keyed.get("aifeedback")
+    percent_danger_level = lower_keyed.get("percentdangerlevel")
+
+    return {
+        "SkinDisease": str(skin_disease).strip() if skin_disease else fallback_skin_disease,
+        "AiFeedback": str(ai_feedback).strip() if ai_feedback else "",
+        "PercentDangerLevel": _parse_percent_danger_level(percent_danger_level),
+    }
 
 
 def load_api_key() -> str | None:
@@ -216,9 +279,11 @@ class KerasImageClassifier:
             )
 
         try:
-            return json.loads(response.text)
+            raw_opinion = json.loads(response.text)
 
         except json.JSONDecodeError as exc:
             raise RuntimeError(
                 f"Gemini devolvió un JSON inválido: {response.text}"
             ) from exc
+
+        return _normalize_opinion(raw_opinion, fallback_skin_disease=predicted_class)

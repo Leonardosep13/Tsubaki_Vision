@@ -5,21 +5,8 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/",
-        destination: "/login",
+        destination: "/auth",
         permanent: false,
-      },
-    ];
-  },
-
-  async rewrites() {
-    return [
-      {
-        source: "/login",
-        destination: "/pages/login",
-      },
-      {
-        source: "/register",
-        destination: "/pages/register",
       },
     ];
   },

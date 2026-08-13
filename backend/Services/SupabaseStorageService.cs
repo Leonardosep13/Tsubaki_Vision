@@ -1,0 +1,119 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+
+namespace backend.Services
+{
+    /// <summary>
+    /// Configuración necesaria para hablar con la API REST de Supabase Storage.
+    /// La service role key nunca debe exponerse al frontend.
+    /// </summary>
+    public class SupabaseStorageOptions
+    {
+        public string Url { get; init; } = string.Empty;
+        public string ServiceRoleKey { get; init; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Sube y firma URLs de fotos de perfil contra el bucket privado "profile-pictures"
+    /// usando la API REST de Supabase Storage. El bucket "predictions" no se toca aquí.
+    /// </summary>
+    public class SupabaseStorageService : ISupabaseStorageService
+    {
+        private const string Bucket = "profile-pictures";
+        private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
+
+        private static readonly Dictionary<string, string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["image/jpeg"] = "jpg",
+            ["image/png"] = "png",
+            ["image/webp"] = "webp",
+        };
+
+        private readonly HttpClient _httpClient;
+        private readonly SupabaseStorageOptions _options;
+
+        public SupabaseStorageService(HttpClient httpClient, SupabaseStorageOptions options)
+        {
+            _httpClient = httpClient;
+            _options = options;
+
+            if (!string.IsNullOrWhiteSpace(_options.Url))
+            {
+                _httpClient.BaseAddress = new Uri($"{_options.Url.TrimEnd('/')}/storage/v1/");
+            }
+        }
+
+        public async Task<string> UploadProfilePictureAsync(Guid authUserId, IFormFile file)
+        {
+            if (file is null || file.Length == 0)
+                throw new ArgumentException("El archivo es requerido.");
+
+            if (file.Length > MaxFileSizeBytes)
+                throw new ArgumentException("La imagen no puede superar 5 MB.");
+
+            if (!AllowedContentTypes.TryGetValue(file.ContentType, out string? extension))
+                throw new ArgumentException("Formato de imagen no permitido. Usa JPG, PNG o WEBP.");
+
+            if (string.IsNullOrWhiteSpace(_options.ServiceRoleKey))
+                throw new InvalidOperationException("SUPABASE_SERVICE_ROLE_KEY no está configurada.");
+
+            // El nombre del objeto se genera en el servidor (no se usa el nombre original
+            // del archivo) para evitar path traversal e inyección de rutas.
+            string objectPath = $"{authUserId}/{Guid.NewGuid()}.{extension}";
+
+            using Stream stream = file.OpenReadStream();
+            using var content = new StreamContent(stream);
+            content.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"object/{Bucket}/{objectPath}")
+            {
+                Content = content
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ServiceRoleKey);
+            request.Headers.Add("apikey", _options.ServiceRoleKey);
+            request.Headers.Add("x-upsert", "true");
+
+            using HttpResponseMessage response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                string body = await response.Content.ReadAsStringAsync();
+                throw new InvalidOperationException($"No fue posible subir la imagen a Supabase Storage ({response.StatusCode}): {body}");
+            }
+
+            return objectPath;
+        }
+
+        public async Task<string?> GetProfilePictureSignedUrlAsync(string objectPath, int expiresInSeconds = 3600)
+        {
+            if (string.IsNullOrWhiteSpace(objectPath) || string.IsNullOrWhiteSpace(_options.ServiceRoleKey))
+                return null;
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"object/sign/{Bucket}/{objectPath}")
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(new { expiresIn = expiresInSeconds }),
+                    Encoding.UTF8,
+                    "application/json")
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ServiceRoleKey);
+            request.Headers.Add("apikey", _options.ServiceRoleKey);
+
+            using HttpResponseMessage response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            using Stream responseStream = await response.Content.ReadAsStreamAsync();
+            using JsonDocument json = await JsonDocument.ParseAsync(responseStream);
+            if (!json.RootElement.TryGetProperty("signedURL", out JsonElement signedUrlElement))
+                return null;
+
+            string? signedPath = signedUrlElement.GetString();
+            if (string.IsNullOrEmpty(signedPath))
+                return null;
+
+            return $"{_options.Url.TrimEnd('/')}/storage/v1{signedPath}";
+        }
+    }
+}

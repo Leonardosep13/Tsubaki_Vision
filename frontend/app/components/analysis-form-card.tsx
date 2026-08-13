@@ -1,8 +1,13 @@
 "use client";
 
-import type { FormEvent, ReactNode } from "react";
+import Image from "next/image";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import { useSession } from "../context/session-context";
 
 type AnalysisFormCardProps = {
+  previewUrl: string | null;
+  fileName: string;
+  onImageChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   formMessage: string;
   isSubmitting?: boolean;
@@ -10,24 +15,88 @@ type AnalysisFormCardProps = {
 };
 
 export function AnalysisFormCard({
+  previewUrl,
+  fileName,
+  onImageChange,
   onSubmit,
   formMessage,
   isSubmitting = false,
   children,
 }: AnalysisFormCardProps) {
+  const { user } = useSession();
+  if (!user) return null;
+
   return (
-    <section className="rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold">Información del análisis</h2>
-          <p className="mt-1 text-sm text-zinc-500">
-            Datos generales para contextualizar el resultado
-          </p>
+    <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="overflow-hidden rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">Carga de imagen</h2>
+            <p className="mt-1 text-sm text-zinc-500">Formatos JPG o PNG</p>
+          </div>
+          <span className="rounded-full bg-[#FBE1E1] px-3 py-1 text-xs font-medium text-[#A24D4D]">
+            Paso 1
+          </span>
         </div>
-        <span className="rounded-full bg-[#FBE1E1] px-3 py-1 text-xs font-medium text-[#A24D4D]">
-          Paso 2
-        </span>
-      </div>
+
+        <label
+          htmlFor="skin-image"
+          className="group relative mt-5 flex min-h-105 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[#E7B1B1] bg-white transition hover:border-[#E17171] hover:bg-[#FFF7F7]"
+        >
+          {previewUrl ? (
+            <>
+              <Image
+                src={previewUrl}
+                alt="Vista previa de la imagen seleccionada"
+                fill
+                unoptimized
+                className="object-cover"
+              />
+              <span className="absolute right-4 bottom-4 rounded-full bg-zinc-900/75 px-4 py-2 text-xs font-medium text-white backdrop-blur">
+                Cambiar imagen
+              </span>
+            </>
+          ) : (
+            <div className="max-w-xs px-6 text-center">
+              <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#FBE1E1] text-3xl text-[#E17171] transition group-hover:scale-105">
+                +
+              </span>
+              <p className="mt-5 font-semibold text-zinc-800">
+                Selecciona una fotografía
+              </p>
+              <p className="mt-2 text-sm leading-6 text-zinc-500">
+                Procura utilizar buena iluminación y evitar filtros o sombras
+                intensas.
+              </p>
+            </div>
+          )}
+
+          <input
+            id="skin-image"
+            type="file"
+            accept="image/jpeg,image/png"
+            onChange={onImageChange}
+            className="sr-only"
+          />
+        </label>
+
+        <p className="mt-3 truncate text-xs text-zinc-500">
+          {fileName || "Aún no has seleccionado un archivo"}
+        </p>
+      </section>
+
+      <section className="rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">Información del análisis</h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Datos generales para contextualizar el resultado
+            </p>
+          </div>
+          <span className="rounded-full bg-[#FBE1E1] px-3 py-1 text-xs font-medium text-[#A24D4D]">
+            Paso 2
+          </span>
+        </div>
 
       <form className="mt-6 space-y-5" onSubmit={onSubmit}>
         <div className="grid gap-5 sm:grid-cols-2">
@@ -61,7 +130,8 @@ export function AnalysisFormCard({
               type="number"
               min="1"
               max="120"
-              required
+              value={user.age}
+              disabled
               className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
               placeholder="Ej. 28"
             />
@@ -157,6 +227,7 @@ export function AnalysisFormCard({
           de un profesional de la salud.
         </p>
       </form>
-    </section>
+      </section>
+    </div>
   );
 }

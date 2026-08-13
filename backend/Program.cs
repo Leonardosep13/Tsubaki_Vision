@@ -33,8 +33,7 @@ var dbName = Environment.GetEnvironmentVariable("DB_NAME") ?? "postgres";
 var dbUser = Environment.GetEnvironmentVariable("DB_USER") ?? "postgres";
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "";
 var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
-var sslMode = Environment.GetEnvironmentVariable("DB_SSL_MODE") ?? "Require";
-var trustServerCert = Environment.GetEnvironmentVariable("DB_TRUST_CERT") ?? "true";
+var supabaseServiceRoleKey = Environment.GetEnvironmentVariable("SUPABASE_SERVICE_ROLE_KEY");
 var postgresConnection =
     $"Host={dbHost};Port={dbPort};Database={dbName};Username={dbUser};Password={dbPassword};SSL Mode={sslMode};Trust Server Certificate={trustServerCert};";
 
@@ -80,13 +79,13 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
-
-var modelApiUrl = Environment.GetEnvironmentVariable("MODEL_API_URL") ?? "http://localhost:8000";
-builder.Services.AddHttpClient("ModelApi", client =>
+builder.Services.AddSingleton(new SupabaseStorageOptions
 {
-    client.BaseAddress = new Uri(modelApiUrl);
-    client.Timeout = TimeSpan.FromSeconds(60);
+    Url = supabaseUrl ?? string.Empty,
+    ServiceRoleKey = supabaseServiceRoleKey ?? string.Empty
 });
+builder.Services.AddHttpClient<ISupabaseStorageService, SupabaseStorageService>();
+builder.Services.AddHttpClient<IPredictionService, PredictionService>();
 
 builder.Services.AddSwaggerGen(options =>
 {

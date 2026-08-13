@@ -15,7 +15,7 @@ export function useAuth(): { user: UserProfile | null; loading: boolean } {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.replace("/login");
+      router.replace("/auth");
     }
   }, [loading, user, router]);
 
