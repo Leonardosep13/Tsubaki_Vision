@@ -33,6 +33,7 @@ var dbName = Environment.GetEnvironmentVariable("DB_NAME") ?? "postgres";
 var dbUser = Environment.GetEnvironmentVariable("DB_USER") ?? "postgres";
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "";
 var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
+var supabaseServiceRoleKey = Environment.GetEnvironmentVariable("SUPABASE_SERVICE_ROLE_KEY");
 var postgresConnection =
     $"Host={dbHost};Port={dbPort};Database={dbName};Username={dbUser};Password={dbPassword}";
 
@@ -79,6 +80,12 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
+builder.Services.AddSingleton(new SupabaseStorageOptions
+{
+    Url = supabaseUrl ?? string.Empty,
+    ServiceRoleKey = supabaseServiceRoleKey ?? string.Empty
+});
+builder.Services.AddHttpClient<ISupabaseStorageService, SupabaseStorageService>();
 
 builder.Services.AddSwaggerGen(options =>
 {

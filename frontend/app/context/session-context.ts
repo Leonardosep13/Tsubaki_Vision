@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { SyncProfileData } from "../api/auth";
 
 export type UserProfile = {
   userProfileId: number;
@@ -6,6 +7,7 @@ export type UserProfile = {
   name: string;
   lastName: string;
   profilePicture: string;
+  age: number;
   role: string;
   authUserId: string;
 };
@@ -15,10 +17,15 @@ export type SessionContextValue = {
   user: UserProfile | null;
   /** true mientras se verifica la sesión inicial contra el backend. */
   loading: boolean;
-  /** Establece la cookie HTTP-only, sincroniza el perfil y actualiza el estado. */
-  login: (accessToken: string) => Promise<void>;
+  /**
+   * Establece la cookie HTTP-only, sincroniza el perfil y actualiza el estado.
+   * `profileData` solo se usa la primera vez que se crea el perfil (registro).
+   */
+  login: (accessToken: string, profileData?: SyncProfileData) => Promise<void>;
   /** Borra la cookie, limpia Supabase local y resetea el estado. */
   logout: () => Promise<void>;
+  /** Actualiza el perfil en memoria (ej. tras subir una nueva foto de perfil). */
+  setUser: (user: UserProfile) => void;
 };
 
 export const SessionContext = createContext<SessionContextValue | null>(null);

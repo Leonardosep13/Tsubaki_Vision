@@ -85,6 +85,9 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("UserProfileId"));
 
+                    b.Property<int>("Age")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("AuthUserId")
                         .HasColumnType("uuid");
 

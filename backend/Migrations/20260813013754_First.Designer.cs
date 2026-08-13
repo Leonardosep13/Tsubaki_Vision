@@ -12,8 +12,8 @@ using backend.Data;
 namespace backend.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260724054652_initial")]
-    partial class initial
+    [Migration("20260813013754_First")]
+    partial class First
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -87,6 +87,9 @@ namespace backend.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("UserProfileId"));
+
+                    b.Property<int>("Age")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("AuthUserId")
                         .HasColumnType("uuid");

@@ -55,21 +55,26 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
             >
               Historial
             </button>
-            <button
-              type="button"
-              className="flex-1 rounded-full px-5 py-2 text-sm text-zinc-600 transition hover:bg-white/70 lg:flex-none"
-            >
-              Reporte
-            </button>
           </nav>
 
           <div className="flex items-center justify-between gap-3 lg:justify-end">
             <div className="flex min-w-0 items-center gap-3 rounded-full bg-white/75 py-1.5 pr-4 pl-1.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#E17171] text-sm font-bold text-white">
-                {user.email.charAt(0).toUpperCase()}
-              </span>
+              {user.profilePicture ? (
+                <Image
+                  src={user.profilePicture}
+                  alt={`Foto de perfil de ${user.name}`}
+                  width={32}
+                  height={32}
+                  unoptimized
+                  className="size-8 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#E17171] text-sm font-bold text-white">
+                  {user.email.charAt(0).toUpperCase()}
+                </span>
+              )}
               <span className="max-w-40 truncate text-sm text-zinc-700">
-                {user.email}
+                {user.name} {user.lastName}
               </span>
             </div>
 

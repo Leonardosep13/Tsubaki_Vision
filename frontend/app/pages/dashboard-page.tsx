@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
-import { ImageUploadCard } from "../components/image-upload-card";
 import { AnalysisFormCard } from "../components/analysis-form-card";
 
 export function DashboardPage() {
@@ -74,17 +73,13 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-          <ImageUploadCard
-            previewUrl={previewUrl}
-            fileName={fileName}
-            onImageChange={handleImageChange}
-          />
-          <AnalysisFormCard
-            onSubmit={handleFormSubmit}
-            formMessage={formMessage}
-          />
-        </div>
+        <AnalysisFormCard
+          previewUrl={previewUrl}
+          fileName={fileName}
+          onImageChange={handleImageChange}
+          onSubmit={handleFormSubmit}
+          formMessage={formMessage}
+        />
       </section>
     </UserLayout>
   );

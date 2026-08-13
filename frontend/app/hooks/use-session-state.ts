@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { authApi } from "../api/auth";
+import { authApi, type SyncProfileData } from "../api/auth";
 import { supabase } from "../../lib/supabase";
 import type { SessionContextValue, UserProfile } from "../context/session-context";
 
@@ -40,7 +40,7 @@ export function useSessionState(): SessionContextValue {
     };
   }, []);
 
-  const login = useCallback(async (accessToken: string) => {
+  const login = useCallback(async (accessToken: string, profileData?: SyncProfileData) => {
     // 1. Backend guarda el token en cookie HTTP-only
     const loginRes = await authApi.login(accessToken);
     if (!loginRes.ok) {
@@ -48,7 +48,7 @@ export function useSessionState(): SessionContextValue {
     }
 
     // 2. Sincronizar/crear perfil (la cookie viaja automáticamente)
-    const syncRes = await authApi.sync();
+    const syncRes = await authApi.sync(profileData);
     if (!syncRes.ok) {
       throw new Error("No fue posible sincronizar el perfil.");
     }
@@ -70,5 +70,5 @@ export function useSessionState(): SessionContextValue {
     setUser(null);
   }, []);
 
-  return { user, loading, login, logout };
+  return { user, loading, login, logout, setUser };
 }

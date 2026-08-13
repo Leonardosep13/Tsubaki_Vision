@@ -8,11 +8,15 @@ export async function apiFetch(
   path: string,
   options: RequestInit = {},
 ): Promise<Response> {
+  const isFormData = options.body instanceof FormData;
+
   return fetch(`${API_URL}${path}`, {
     ...options,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      // FormData define su propio Content-Type (con boundary); dejar que el
+      // navegador lo genere en lugar de forzar application/json.
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...options.headers,
     },
   });

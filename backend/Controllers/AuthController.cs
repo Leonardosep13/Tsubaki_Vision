@@ -10,6 +10,8 @@ namespace backend.Controllers
 {
     public record LoginRequest(string AccessToken);
 
+    public record SyncProfileRequest(string? Name, string? LastName, string? ProfilePicture, int? Age);
+
     [ApiController]
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
@@ -60,7 +62,7 @@ namespace backend.Controllers
         /// </summary>
         [HttpPost("sync")]
         [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-        public async Task<IActionResult> SyncProfile()
+        public async Task<IActionResult> SyncProfile([FromBody] SyncProfileRequest? request)
         {
             Guid? authUserId = GetAuthUserId();
             if (authUserId is null)
@@ -72,7 +74,7 @@ namespace backend.Controllers
                 return Unauthorized(new { message = "Email no encontrado en el token." });
 
             UserProfileDto profile = await _userProfileService.GetOrCreateProfileAsync(
-                authUserId.Value, email, null, null, null);
+                authUserId.Value, email, request?.Name, request?.LastName, request?.ProfilePicture, request?.Age ?? 0);
 
             return Ok(profile);
         }
@@ -93,6 +95,36 @@ namespace backend.Controllers
                 return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
 
             return Ok(profile);
+        }
+
+        /// <summary>
+        /// Sube (o reemplaza) la foto de perfil del usuario autenticado al bucket privado
+        /// "profile-pictures" de Supabase Storage.
+        /// </summary>
+        [HttpPost("profile-picture")]
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+        [RequestSizeLimit(5 * 1024 * 1024)]
+        public async Task<IActionResult> UploadProfilePicture(IFormFile file)
+        {
+            Guid? authUserId = GetAuthUserId();
+            if (authUserId is null)
+                return Unauthorized();
+
+            if (file is null || file.Length == 0)
+                return BadRequest(new { message = "Selecciona una imagen." });
+
+            try
+            {
+                UserProfileDto? profile = await _userProfileService.UpdateProfilePictureAsync(authUserId.Value, file);
+                if (profile is null)
+                    return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+
+                return Ok(profile);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         private Guid? GetAuthUserId()
