@@ -1,6 +1,6 @@
 using AutoMapper;
 using backend.Models;
-using backend.Models.Dtos.PredictionsDtos;
+using backend.Models.Dtos.PredictionDtos;
 using backend.Models.Dtos.User_ProfileDtos;
 
 namespace backend.Mapping
@@ -9,7 +9,7 @@ namespace backend.Mapping
     {
         public PredictionMappingProfile()
         {
-            CreateMap<Prediction, PredictionDto>();
+            CreateMap<Prediction, PredictionDiagnosisDto>();
         }
     }
 }

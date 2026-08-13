@@ -1,53 +1,36 @@
 import { apiFetch } from "./client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5217";
-
-export type PredictionResult = {
-  predictionId: number;
+export type DiagnosisResult = {
   skinDisease: string;
   aiFeedback: string;
   percentDangerLevel: number;
-  imageUrl: string;
-  age: string;
+};
+
+export type DiagnosisRequest = {
+  file: File;
   zone: string;
-  syntoms: string;
-  addtionalInfo: string;
-  createdAt: string;
-  userProfileId: number;
+  symptoms: string;
+  additionalInfo: string;
 };
 
 export const predictionsApi = {
   /**
-   * Envía la imagen y los datos del formulario al backend.
-   * Devuelve el resultado del análisis de la IA.
-   * La cookie de sesión viaja sola (credentials: include).
+   * Envía la imagen y los datos al backend → FastAPI → modelo.
+   * Endpoint: POST /api/predictions/diagnosis (multipart/form-data)
    */
-  analyze: (
-    image: File,
-    data: {
-      patientName: string;
-      age: string;
-      zone: string;
-      symptoms: string;
-      additionalInfo: string;
-    }
-  ): Promise<Response> => {
-    const formData = new FormData();
-    formData.append("image", image);
-    formData.append("age", data.age);
-    formData.append("zone", data.zone);
-    formData.append("symptoms", data.symptoms);
-    formData.append("additionalInfo", data.additionalInfo);
+  diagnose: (req: DiagnosisRequest): Promise<Response> => {
+    const form = new FormData();
+    form.append("file", req.file, req.file.name);
+    form.append("zone", req.zone);
+    form.append("symptoms", req.symptoms);
+    form.append("additionalInfo", req.additionalInfo);
 
-    return fetch(`${API_URL}/api/predictions`, {
+    return apiFetch("/api/predictions/diagnosis", {
       method: "POST",
-      credentials: "include",
-      // No establecemos Content-Type — el navegador lo pone automáticamente con el boundary correcto
-      body: formData,
+      body: form,
     });
   },
 
-  /** Obtiene el historial de predicciones del usuario autenticado. */
-  getHistory: (): Promise<Response> =>
-    apiFetch("/api/predictions"),
+  /** Historial de predicciones del usuario autenticado. */
+  getHistory: (): Promise<Response> => apiFetch("/api/predictions"),
 };

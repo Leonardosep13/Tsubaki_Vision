@@ -21,13 +21,13 @@ namespace backend.Services
 		{
 			using MultipartFormDataContent form = new();
 
-			using StreamContent fileContent = new(request.File.OpenReadStream());
+			using StreamContent fileContent = new(request.File!.OpenReadStream());
 			fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse(request.File.ContentType ?? "application/octet-stream");
 
-			form.Add(fileContent, "file", request.File.FileName);
-			form.Add(new StringContent(request.Zone), "zone");
-			form.Add(new StringContent(request.Symptoms), "symptoms");
-			form.Add(new StringContent(request.AdditionalInfo), "additionalInfo");
+			form.Add(fileContent, "file", request.File!.FileName);
+			form.Add(new StringContent(request.Zone ?? string.Empty), "zone");
+			form.Add(new StringContent(request.Symptoms ?? string.Empty), "symptoms");
+			form.Add(new StringContent(request.AdditionalInfo ?? string.Empty), "additionalInfo");
 
 			string requestUrl = $"{_fastApiBaseUrl.TrimEnd('/')}/predict";
 			using HttpResponseMessage response = await _httpClient.PostAsync(requestUrl, form, cancellationToken);

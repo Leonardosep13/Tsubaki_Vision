@@ -4,9 +4,9 @@ namespace backend.Models.Dtos.PredictionDtos
 {
     public class PredictionRequestDto
     {
-        public required IFormFile File { get; set; }
-        public required string Zone { get; set; } = string.Empty;
-        public required string Symptoms { get; set; } = string.Empty;
-        public required string AdditionalInfo { get; set; } = string.Empty;
+        public IFormFile? File { get; set; }
+        public string? Zone { get; set; }
+        public string? Symptoms { get; set; }
+        public string? AdditionalInfo { get; set; }
     }
 }
