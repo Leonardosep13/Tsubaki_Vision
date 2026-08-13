@@ -3,7 +3,7 @@ using backend.Data;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Linq;
+using System.Linq;  
 
 namespace backend.Repository
 {
@@ -15,5 +15,6 @@ namespace backend.Repository
 
         public async Task<IEnumerable<Prediction>> GetAllByUserProfileIdAsync(int userProfileId)
             => await this.dbSet.Where(p => p.UserProfileId == userProfileId).ToListAsync();
+
     }
 }

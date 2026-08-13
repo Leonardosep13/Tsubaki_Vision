@@ -1,12 +1,9 @@
-using System;
-using System.Net.Http;
-using System.Threading.Tasks;
-using backend.Models.Dtos;
+using backend.Models.Dtos.PredictionDtos;
 
 namespace backend.Services
 {
     public interface IPredictionService
     {
-        
+        Task<PredictionDiagnosisDto> GetDiagnosisAsync(PredictionRequestDto request, CancellationToken cancellationToken = default);
     }
 }

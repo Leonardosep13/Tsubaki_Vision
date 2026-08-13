@@ -86,6 +86,7 @@ builder.Services.AddSingleton(new SupabaseStorageOptions
     ServiceRoleKey = supabaseServiceRoleKey ?? string.Empty
 });
 builder.Services.AddHttpClient<ISupabaseStorageService, SupabaseStorageService>();
+builder.Services.AddHttpClient<IPredictionService, PredictionService>();
 
 builder.Services.AddSwaggerGen(options =>
 {

@@ -9,6 +9,5 @@ namespace backend.Repository
     /// </summary>
     public interface IPredictionRepository : IGenericRepository<Prediction, int>
     {
-        Task<IEnumerable<Prediction>> GetAllByUserProfileIdAsync(int userProfileId);
-    }
+        Task<IEnumerable<Prediction>> GetAllByUserProfileIdAsync(int userProfileId);    }
 }
