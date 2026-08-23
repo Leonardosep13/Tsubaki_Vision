@@ -199,6 +199,8 @@ export function AnalysisFormCard({
                 id="patient-name"
                 name="patientName"
                 type="text"
+                value={user.name + " " + user.lastName}
+                disabled
                 required
                 className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
                 placeholder="Nombre completo"
