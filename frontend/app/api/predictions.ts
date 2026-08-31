@@ -11,6 +11,7 @@ export type DiagnosisRequest = {
   zone: string;
   symptoms: string;
   additionalInfo: string;
+  age: number;
 };
 
 export const predictionsApi = {
@@ -24,6 +25,7 @@ export const predictionsApi = {
     form.append("zone", req.zone);
     form.append("symptoms", req.symptoms);
     form.append("additionalInfo", req.additionalInfo);
+    form.append("age", String(req.age));
 
     return apiFetch("/api/predictions/diagnosis", {
       method: "POST",

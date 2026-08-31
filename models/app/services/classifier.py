@@ -154,7 +154,7 @@ class KerasImageClassifier:
         }
         return format_to_mime.get(image_format, "image/jpeg")
 
-    def predict(self, image_bytes: bytes, zone: str, symptoms:str, additionalInfo: str,  filename: str | None = None) -> dict:
+    def predict(self, image_bytes: bytes, age:int, zone: str, symptoms:str, additionalInfo: str,  filename: str | None = None) -> dict:
         if not self.is_loaded:
             raise RuntimeError("Modelo no cargado")
 
@@ -186,6 +186,7 @@ class KerasImageClassifier:
             probabilities=probabilities,
             predicted_class=predicted_class,
             confidence=confidence,
+            age=age,
             zone=zone,
             symptoms=symptoms,
             additionalInfo=additionalInfo
@@ -199,6 +200,7 @@ class KerasImageClassifier:
         probabilities: dict[str, float],
         predicted_class: str,
         confidence: float,
+        age: int,
         zone: str,
         symptoms: str,
         additionalInfo: str,
@@ -254,6 +256,7 @@ class KerasImageClassifier:
             f"Confianza de clase predicha: {confidence}\n"
             f"Probabilidades por clase: {probabilities}\n"
             f"Zona del cuerpo: {zone}\n"
+            f"Edad del paciente: {age}\n"
             f"Síntomas del paciente: {symptoms}\n"
             f"Información adicional: {additionalInfo}\n"
         )

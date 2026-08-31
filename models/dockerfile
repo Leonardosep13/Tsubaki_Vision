@@ -34,6 +34,8 @@ RUN python -m pip install --upgrade pip && \
 # Copiar el resto del proyecto
 COPY --chown=appuser:appuser . .
 
+RUN chmod +x docker-entrypoint.sh
+
 USER appuser
 
 # Puerto de FastAPI
@@ -41,6 +43,9 @@ EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
     CMD curl -fsS http://localhost:8000/health || exit 1
+
+# Resuelve LD_LIBRARY_PATH para las libs CUDA/cuDNN instaladas vía pip (tensorflow[and-cuda])
+ENTRYPOINT ["./docker-entrypoint.sh"]
 
 # Ejecutar la aplicación
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

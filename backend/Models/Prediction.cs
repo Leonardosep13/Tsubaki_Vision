@@ -16,8 +16,9 @@ namespace backend.Models
         [Range(0.0, 1.0, ErrorMessage = "El valor debe estar estrictamente entre 0 y 1.")]
         public required decimal PercentDangerLevel { get; set; }
         public required string Zone { get; set; } = string.Empty;
-        public required string Syntoms { get; set; } = string.Empty;
-        public required string AddtionalInfo { get; set; } = string.Empty;
+        public required string Symptoms { get; set; } = string.Empty;
+        public required string AdditionalInfo { get; set; } = string.Empty;
+        public required int Age { get; set; }
         public required DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public required DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public required int UserProfileId { get; set; }

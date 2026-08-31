@@ -68,6 +68,7 @@ export function DashboardPage() {
         zone,
         symptoms,
         additionalInfo,
+        age: user.age,
       });
 
       if (!res.ok) {

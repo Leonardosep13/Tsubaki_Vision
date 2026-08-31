@@ -20,14 +20,28 @@ El servicio `models` cuenta con soporte Docker. El backend y el frontend se ejec
 ### Levantar el servicio de modelos
 
 ```bash
-docker compose up --build
+./docker-up.sh up --build
 ```
+
+En Windows (PowerShell), usa el equivalente:
+
+```powershell
+.\docker-up.ps1 up --build
+```
+
+Ambos scripts detectan si hay una GPU NVIDIA usable (driver + `nvidia-container-toolkit`
+configurado en Docker, o soporte GPU de Docker Desktop en Windows) y en ese caso
+agregan automáticamente `docker-compose.gpu.yml` para exponerla al contenedor.
+Si no hay GPU o no está configurado el runtime, corren normalmente en CPU.
+También puedes usar `docker compose up --build` directamente para forzar CPU, o
+`docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build`
+para forzar GPU.
 
 ### Comandos útiles
 
 ```bash
 # Levantar en segundo plano
-docker compose up -d --build
+./docker-up.sh up -d --build          # Windows: .\docker-up.ps1 up -d --build
 
 # Ver logs
 docker compose logs -f models

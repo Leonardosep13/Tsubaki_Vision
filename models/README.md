@@ -20,6 +20,19 @@ O con uvicorn directamente:
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+### Con soporte de GPU (NVIDIA/CUDA)
+
+`tensorflow[and-cuda]` instala las librerías CUDA/cuDNN vía pip, pero TensorFlow
+no las encuentra si no están en `LD_LIBRARY_PATH`. Usa `run.sh`, que calcula esa
+variable automáticamente antes de levantar uvicorn:
+
+```bash
+./run.sh
+```
+
+Sin esto, TensorFlow cae a CPU en silencio (verás "Cannot dlopen some GPU
+libraries" / "Skipping registering GPU devices" en los logs).
+
 ## Docker
 
 Construir la imagen desde la carpeta `Models`:

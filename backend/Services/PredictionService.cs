@@ -27,6 +27,10 @@ namespace backend.Services
 			form.Add(fileContent, "file", request.File!.FileName);
 			form.Add(new StringContent(request.Zone ?? string.Empty), "zone");
 			form.Add(new StringContent(request.Symptoms ?? string.Empty), "symptoms");
+			if (request.Age.HasValue)
+			{
+				form.Add(new StringContent(request.Age.Value.ToString()), "age");
+			}
 			form.Add(new StringContent(request.AdditionalInfo ?? string.Empty), "additionalInfo");
 
 			string requestUrl = $"{_fastApiBaseUrl.TrimEnd('/')}/predict";
