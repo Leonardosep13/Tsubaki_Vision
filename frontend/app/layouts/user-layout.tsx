@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import tsubakiLogo from "../tsubaki-logo.png";
 import type { UserProfile } from "../context/session-context";
@@ -32,7 +34,15 @@ function TsubakiLogo() {
   );
 }
 
+const NAV_LINKS = [
+  { href: "/dashboard", label: "Análisis" },
+  { href: "/history", label: "Historial" },
+  { href: "/profile", label: "Perfil" },
+] as const;
+
 export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
+  const pathname = usePathname();
+
   return (
     <main className="min-h-screen bg-[#F8EEEE] px-4 py-5 text-zinc-900 sm:px-6 lg:px-10 lg:py-8">
       <div className="mx-auto max-w-7xl">
@@ -43,22 +53,30 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
             aria-label="Navegación principal"
             className="flex w-full rounded-full bg-white/65 p-1 lg:w-auto"
           >
-            <button
-              type="button"
-              className="flex-1 rounded-full bg-white px-5 py-2 text-sm font-semibold text-zinc-900 shadow-sm lg:flex-none"
-            >
-              Análisis
-            </button>
-            <button
-              type="button"
-              className="flex-1 rounded-full px-5 py-2 text-sm text-zinc-600 transition hover:bg-white/70 lg:flex-none"
-            >
-              Historial
-            </button>
+            {NAV_LINKS.map((link) => {
+              const isActive = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={[
+                    "flex-1 rounded-full px-5 py-2 text-center text-sm transition lg:flex-none",
+                    isActive
+                      ? "bg-white font-semibold text-zinc-900 shadow-sm"
+                      : "text-zinc-600 hover:bg-white/70",
+                  ].join(" ")}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </nav>
 
           <div className="flex items-center justify-between gap-3 lg:justify-end">
-            <div className="flex min-w-0 items-center gap-3 rounded-full bg-white/75 py-1.5 pr-4 pl-1.5">
+            <Link
+              href="/profile"
+              className="flex min-w-0 items-center gap-3 rounded-full bg-white/75 py-1.5 pr-4 pl-1.5 transition hover:bg-white"
+            >
               {user.profilePicture ? (
                 <Image
                   src={user.profilePicture}
@@ -76,7 +94,7 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
               <span className="max-w-40 truncate text-sm text-zinc-700">
                 {user.name} {user.lastName}
               </span>
-            </div>
+            </Link>
 
             <button
               type="button"
@@ -93,3 +111,4 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
     </main>
   );
 }
+

@@ -1,12 +1,82 @@
-# Modular
+# Tsubaki Vision
 
-Aplicación full-stack compuesta por tres servicios independientes:
+Aplicación full-stack de apoyo al diagnóstico dermatológico. El usuario sube una
+foto de una lesión de piel junto con datos clínicos básicos (zona, edad,
+síntomas) y recibe una opinión generada por un modelo de clasificación de
+imágenes (EfficientNetB3) enriquecida con una explicación en lenguaje natural
+(Gemini). **No sustituye una consulta médica profesional.**
 
-| Servicio | Tecnología | Puerto |
-|---|---|---|
-| `backend` | .NET 10 / ASP.NET Core | 8080 |
-| `frontend` | Next.js 15 / npm | 3000 |
-| `models` | Python 3.12 / FastAPI + TensorFlow | 8000 |
+## Objetivos del proyecto
+
+- Ofrecer una primera orientación no vinculante sobre posibles condiciones
+  dermatológicas (Acné, Carcinomas Epidérmicos, Lunar, Melanoma, Sarna) a
+  partir de una imagen.
+- Mantener un historial de predicciones por usuario autenticado, asociado a su
+  perfil.
+- Separar claramente responsabilidades entre presentación (`frontend`),
+  reglas de negocio/persistencia (`backend`) e inferencia de ML (`models`),
+  de forma que cada servicio se pueda desarrollar, testear y desplegar de
+  forma independiente.
+
+## Servicios
+
+Aplicación compuesta por tres servicios independientes:
+
+| Servicio | Tecnología | Puerto | Responsabilidad |
+|---|---|---|---|
+| [`backend`](docs/backend.md) | .NET 10 / ASP.NET Core | 8080 | Auth, perfiles, historial de predicciones, orquestación hacia `models` y Supabase Storage |
+| [`frontend`](docs/frontend.md) | Next.js 15 / npm | 3000 | UI, sesión de usuario, consumo del `backend` |
+| [`models`](docs/models.md) | Python 3.12 / FastAPI + TensorFlow | 8000 | Inferencia del clasificador de imágenes + generación de opinión con Gemini |
+
+Cada servicio tiene su propio documento en [`docs/`](docs/) con su estructura
+de carpetas, reglas de arquitectura y prohibiciones específicas. Este README
+cubre solo lo común al repositorio completo.
+
+## Arquitectura general
+
+```mermaid
+flowchart LR
+    U[Usuario] --> FE[frontend - Next.js]
+    FE -->|REST /api| BE[backend - ASP.NET Core]
+    BE -->|REST /predict| ML[models - FastAPI + TensorFlow]
+    BE -->|Auth + Storage| SB[(Supabase)]
+    FE -->|Auth directa| SB
+```
+
+- `frontend` nunca llama directamente a `models`; todo pasa por `backend`.
+- `backend` es el único servicio con permisos de escritura sobre la base de
+  datos (Postgres/Supabase) y sobre el bucket de Storage.
+- `models` es un servicio sin estado (stateless): no conoce usuarios, no
+  persiste nada, solo recibe una imagen y devuelve una predicción/opinión.
+
+## Reglas de arquitectura (repo-wide)
+
+- **Independencia de servicios**: ningún servicio importa código de otro
+  (no compartir carpetas `Models`/`Dtos`/`types` entre `backend`, `frontend`
+  y `models`). La única forma de comunicación es HTTP.
+- **Contratos explícitos**: cualquier cambio en un endpoint (request/response)
+  debe reflejarse a la vez en el servicio que lo expone y en quien lo consume
+  (p. ej. `PredictionRequestDto` en `backend` ↔ `predictions.ts` en
+  `frontend`; el body de `/predict` en `models` ↔ lo que arma
+  `PredictionService.cs` en `backend`).
+- **Secretos fuera del repo**: credenciales, API keys y connection strings
+  van en `.env` / `appsettings.*.json` no versionados. Nunca hardcodear
+  claves de Supabase, Gemini, etc.
+- **Documentar decisiones no obvias**: si algo no es evidente leyendo el
+  código (p. ej. por qué se necesita `LD_LIBRARY_PATH` para GPU), se anota en
+  el README del servicio correspondiente, no solo en un commit message.
+
+## Prohibido (repo-wide)
+
+- ❌ Commitear archivos `.env`, claves privadas, tokens o el modelo `.keras`.
+- ❌ Añadir dependencias cruzadas entre servicios (p. ej. que `frontend`
+  importe tipos de `backend`, o que `models` dependa de EF Core).
+- ❌ Que `frontend` llame directamente al servicio `models` saltándose el
+  `backend`.
+- ❌ Subir cambios que rompan `docker-up.sh` / `docker-up.ps1` sin probarlos
+  con `./docker-up.sh up --build`.
+- ❌ Mezclar lógica de negocio en controladores/endpoints (ver reglas
+  específicas de cada servicio).
 
 ---
 

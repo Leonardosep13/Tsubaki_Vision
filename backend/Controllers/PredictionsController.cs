@@ -1,18 +1,25 @@
 using backend.Models.Dtos.PredictionDtos;
+using backend.Models.Dtos.User_ProfileDtos;
 using backend.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace backend.Controllers
 {
 	[ApiController]
 	[Route("api/[controller]")]
+	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 	public class PredictionsController : ControllerBase
 	{
 		private readonly IPredictionService _predictionService;
+		private readonly IUserProfileService _userProfileService;
 
-		public PredictionsController(IPredictionService predictionService)
+		public PredictionsController(IPredictionService predictionService, IUserProfileService userProfileService)
 		{
 			_predictionService = predictionService;
+			_userProfileService = userProfileService;
 		}
 
 		[HttpPost("diagnosis")]
@@ -24,9 +31,15 @@ namespace backend.Controllers
 				return BadRequest(new { message = "Selecciona una imagen valida." });
 			}
 
+			UserProfileDto? profile = await GetCurrentProfileAsync();
+			if (profile is null)
+			{
+				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+			}
+
 			try
 			{
-				PredictionDiagnosisDto diagnosis = await _predictionService.GetDiagnosisAsync(request, cancellationToken);
+				PredictionDiagnosisDto diagnosis = await _predictionService.GetDiagnosisAsync(profile.UserProfileId, request, cancellationToken);
 				return Ok(diagnosis);
 			}
 			catch (HttpRequestException ex)
@@ -38,5 +51,30 @@ namespace backend.Controllers
 				return StatusCode(StatusCodes.Status500InternalServerError, new { message = ex.Message });
 			}
 		}
+
+		[HttpGet]
+		public async Task<IActionResult> GetHistory(CancellationToken cancellationToken)
+		{
+			UserProfileDto? profile = await GetCurrentProfileAsync();
+			if (profile is null)
+			{
+				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+			}
+
+			IEnumerable<PredictionHistoryItemDto> history = await _predictionService.GetHistoryAsync(profile.UserProfileId, cancellationToken);
+			return Ok(history);
+		}
+
+		private async Task<UserProfileDto?> GetCurrentProfileAsync()
+		{
+			string? sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+			if (!Guid.TryParse(sub, out Guid authUserId))
+			{
+				return null;
+			}
+
+			return await _userProfileService.GetProfileByAuthUserIdAsync(authUserId);
+		}
 	}
 }
+

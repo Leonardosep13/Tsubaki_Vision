@@ -8,6 +8,13 @@ export type SyncProfileData = {
   age?: number;
 };
 
+/** Datos editables del perfil ya existente. */
+export type UpdateProfileData = {
+  name?: string;
+  lastName?: string;
+  age?: number;
+};
+
 /**
  * Peticiones al módulo de autenticación del backend.
  * El token vive exclusivamente en una cookie HTTP-only;
@@ -36,6 +43,13 @@ export const authApi = {
 
   /** Obtiene el perfil del usuario autenticado. La cookie viaja sola. */
   me: () => apiFetch("/api/auth/me"),
+
+  /** Actualiza nombre, apellido y/o edad del perfil del usuario autenticado. */
+  updateProfile: (data: UpdateProfileData) =>
+    apiFetch("/api/auth/me", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
 
   /** Sube (o reemplaza) la foto de perfil al bucket privado "profile-pictures". */
   uploadProfilePicture: (file: File) => {

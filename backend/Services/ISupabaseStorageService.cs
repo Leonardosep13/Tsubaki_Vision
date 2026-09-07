@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Http;
 namespace backend.Services
 {
     /// <summary>
-    /// Encapsula la subida y firma de URLs de objetos en el bucket privado
-    /// "profile-pictures" de Supabase Storage. No involucra el bucket "predictions".
+    /// Encapsula la subida y firma de URLs de objetos en los buckets privados
+    /// "profile-pictures" y "predictions" de Supabase Storage.
     /// </summary>
     public interface ISupabaseStorageService
     {
@@ -17,5 +17,17 @@ namespace backend.Services
         /// Genera una URL firmada temporal para acceder a una foto de perfil del bucket privado.
         /// </summary>
         Task<string?> GetProfilePictureSignedUrlAsync(string objectPath, int expiresInSeconds = 3600);
+
+        /// <summary>
+        /// Sube la imagen analizada de una predicción al bucket privado "predictions"
+        /// y devuelve la ruta del objeto guardado.
+        /// </summary>
+        Task<string> UploadPredictionImageAsync(int userProfileId, IFormFile file);
+
+        /// <summary>
+        /// Genera una URL firmada temporal para acceder a la imagen de una predicción.
+        /// </summary>
+        Task<string?> GetPredictionImageSignedUrlAsync(string objectPath, int expiresInSeconds = 3600);
     }
 }
+

@@ -8,6 +8,7 @@ using System.Security.Claims;
 namespace backend.Controllers
 {
     public record SyncProfileRequest(string? Name, string? LastName, string? ProfilePicture, int? Age);
+    public record UpdateProfileRequest(string? Name, string? LastName, int? Age);
 
     /// <summary>
     /// Responsable de la gestión del perfil del usuario autenticado (creación,
@@ -60,6 +61,24 @@ namespace backend.Controllers
                 return Unauthorized();
 
             UserProfileDto? profile = await _userProfileService.GetProfileByAuthUserIdAsync(authUserId.Value);
+            if (profile is null)
+                return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+
+            return Ok(profile);
+        }
+
+        /// <summary>
+        /// Actualiza nombre, apellido y/o edad del perfil del usuario autenticado.
+        /// </summary>
+        [HttpPut("me")]
+        public async Task<IActionResult> UpdateCurrentProfile([FromBody] UpdateProfileRequest request)
+        {
+            Guid? authUserId = GetAuthUserId();
+            if (authUserId is null)
+                return Unauthorized();
+
+            UserProfileDto? profile = await _userProfileService.UpdateProfileAsync(
+                authUserId.Value, request.Name, request.LastName, request.Age);
             if (profile is null)
                 return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
 

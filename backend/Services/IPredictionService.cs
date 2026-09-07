@@ -4,6 +4,8 @@ namespace backend.Services
 {
     public interface IPredictionService
     {
-        Task<PredictionDiagnosisDto> GetDiagnosisAsync(PredictionRequestDto request, CancellationToken cancellationToken = default);
+        Task<PredictionDiagnosisDto> GetDiagnosisAsync(int userProfileId, PredictionRequestDto request, CancellationToken cancellationToken = default);
+
+        Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, CancellationToken cancellationToken = default);
     }
 }

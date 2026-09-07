@@ -1,6 +1,9 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using AutoMapper;
+using backend.Models;
 using backend.Models.Dtos.PredictionDtos;
+using backend.Repository;
 
 namespace backend.Services
 {
@@ -8,16 +11,27 @@ namespace backend.Services
 	{
 		private readonly HttpClient _httpClient;
 		private readonly string _fastApiBaseUrl;
+		private readonly IPredictionRepository _predictionRepository;
+		private readonly ISupabaseStorageService _storageService;
+		private readonly IMapper _mapper;
 
-		public PredictionService(HttpClient httpClient, IConfiguration configuration)
+		public PredictionService(
+			HttpClient httpClient,
+			IConfiguration configuration,
+			IPredictionRepository predictionRepository,
+			ISupabaseStorageService storageService,
+			IMapper mapper)
 		{
 			_httpClient = httpClient;
 			_fastApiBaseUrl = configuration["FastApi:BaseUrl"]
 							  ?? Environment.GetEnvironmentVariable("FASTAPI_BASE_URL")
 							  ?? "http://localhost:8000";
+			_predictionRepository = predictionRepository;
+			_storageService = storageService;
+			_mapper = mapper;
 		}
 
-		public async Task<PredictionDiagnosisDto> GetDiagnosisAsync(PredictionRequestDto request, CancellationToken cancellationToken = default)
+		public async Task<PredictionDiagnosisDto> GetDiagnosisAsync(int userProfileId, PredictionRequestDto request, CancellationToken cancellationToken = default)
 		{
 			using MultipartFormDataContent form = new();
 
@@ -48,7 +62,49 @@ namespace backend.Services
 				throw new InvalidOperationException("La respuesta de FastAPI no se pudo deserializar.");
 			}
 
-			return fastApiResponse.Opinion;
+			PredictionDiagnosisDto diagnosis = fastApiResponse.Opinion;
+
+			string objectPath = await _storageService.UploadPredictionImageAsync(userProfileId, request.File!);
+
+			Prediction prediction = new()
+			{
+				PredictionId = 0,
+				SkinDisease = diagnosis.SkinDisease,
+				ImageUrl = objectPath,
+				AiFeedback = diagnosis.AiFeedback,
+				PercentDangerLevel = diagnosis.PercentDangerLevel,
+				Zone = request.Zone ?? string.Empty,
+				Symptoms = request.Symptoms ?? string.Empty,
+				AdditionalInfo = request.AdditionalInfo ?? string.Empty,
+				Age = request.Age ?? 0,
+				CreatedAt = DateTime.UtcNow,
+				UpdatedAt = DateTime.UtcNow,
+				UserProfileId = userProfileId,
+				UserProfile = null!
+			};
+
+			await _predictionRepository.CreateAsync(prediction);
+
+			return diagnosis;
+		}
+
+		public async Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, CancellationToken cancellationToken = default)
+		{
+			IEnumerable<Prediction> predictions = await _predictionRepository.GetAllByUserProfileIdAsync(userProfileId);
+
+			List<PredictionHistoryItemDto> history = predictions
+				.OrderByDescending(p => p.CreatedAt)
+				.Select(p => _mapper.Map<PredictionHistoryItemDto>(p))
+				.ToList();
+
+			foreach (PredictionHistoryItemDto item in history)
+			{
+				item.ImageUrl = await _storageService.GetPredictionImageSignedUrlAsync(item.ImageUrl)
+								 ?? string.Empty;
+			}
+
+			return history;
 		}
 	}
 }
+

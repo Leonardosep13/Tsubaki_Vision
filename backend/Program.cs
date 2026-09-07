@@ -80,6 +80,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
+builder.Services.AddScoped<IPredictionRepository, PredictionRepository>();
 builder.Services.AddSingleton(new SupabaseStorageOptions
 {
     Url = supabaseUrl ?? string.Empty,

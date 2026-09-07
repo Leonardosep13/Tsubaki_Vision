@@ -2,6 +2,14 @@
 
 API REST para clasificación de imágenes dermatolágicas usando FastAPI.
 
+## Objetivo
+
+Servicio de inferencia **sin estado**: recibe una imagen (+ datos clínicos
+opcionales) y devuelve una predicción del clasificador (EfficientNetB3) junto
+con una opinión en lenguaje natural generada con Gemini. No conoce usuarios,
+no persiste nada y no debe ser llamado directamente por el `frontend`
+([backend](../backend/README.md) es el único consumidor esperado).
+
 ## Instalación
 
 ```bash
@@ -149,4 +157,35 @@ Una vez ejecutando, accede a:
 
 - El modelo se basa en EfficientNetB3
 - Ajusta la ruta del modelo si es necesario: `model/derma_classifier_best.keras`
+
+## Arquitectura y convenciones
+
+- **`main.py`** es una capa delgada: solo define endpoints FastAPI, valida el
+  request (content-type, campos `Form`) y llama a `app/services/classifier.py`.
+  No debe contener lógica de preprocesamiento de imagen ni de carga del modelo.
+- **`app/services/classifier.py`** concentra toda la lógica de carga del
+  modelo, preprocesamiento y predicción (`KerasImageClassifier`).
+- **`app/config.py`** centraliza la configuración vía variables de entorno
+  (`Settings.from_env()`). No leer `os.environ` directamente desde otros
+  módulos: agregar el campo a `Settings` primero.
+- Cambiar de modelo (`.keras`) o de tamaño de imagen/clases se hace solo vía
+  variables de entorno (`MODEL_PATH`, `IMAGE_WIDTH`, `CLASS_NAMES`, etc.), sin
+  tocar `main.py` ni `classifier.py`.
+- El GPU se activa vía `LD_LIBRARY_PATH` calculado antes de arrancar el
+  proceso (`run.sh` en local, `docker-entrypoint.sh` en Docker) — no se puede
+  fijar desde dentro del proceso Python ya iniciado.
+
+## Prohibido
+
+- ❌ Que este servicio dependa de una base de datos, sesiones de usuario o
+  cualquier estado entre requests — debe seguir siendo stateless.
+- ❌ Mover lógica de preprocesamiento/predicción a `main.py`; vive en
+  `app/services/`.
+- ❌ Hardcodear rutas de modelo, dimensiones de imagen o nombres de clase en
+  el código; siempre a través de `app/config.py` / variables de entorno.
+- ❌ Commitear el archivo `.keras` del modelo o el `.env` con
+  `GEMINI_API_KEY`/`GOOGLE_API_KEY`.
+- ❌ Setear `LD_LIBRARY_PATH` desde dentro del proceso Python en ejecución
+  (no funciona); debe fijarse antes de iniciar el proceso.
+
 

@@ -14,6 +14,19 @@ export type DiagnosisRequest = {
   age: number;
 };
 
+export type PredictionHistoryItem = {
+  predictionId: number;
+  skinDisease: string;
+  aiFeedback: string;
+  percentDangerLevel: number;
+  imageUrl: string;
+  zone: string;
+  symptoms: string;
+  additionalInfo: string;
+  age: number;
+  createdAt: string;
+};
+
 export const predictionsApi = {
   /**
    * Envía la imagen y los datos al backend → FastAPI → modelo.

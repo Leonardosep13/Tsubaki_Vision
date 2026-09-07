@@ -10,7 +10,6 @@ namespace backend.Models
         public required int PredictionId { get; set; }
         public required string SkinDisease { get; set; } = string.Empty;
         public required string ImageUrl { get; set; } = string.Empty;
-        [Column(TypeName = "jsonb")]
         public required string AiFeedback { get; set; } = string.Empty;
         [Column(TypeName = "decimal(5, 4)")]
         [Range(0.0, 1.0, ErrorMessage = "El valor debe estar estrictamente entre 0 y 1.")]

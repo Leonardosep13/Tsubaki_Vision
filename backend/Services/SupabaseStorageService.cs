@@ -16,12 +16,13 @@ namespace backend.Services
     }
 
     /// <summary>
-    /// Sube y firma URLs de fotos de perfil contra el bucket privado "profile-pictures"
-    /// usando la API REST de Supabase Storage. El bucket "predictions" no se toca aquí.
+    /// Sube y firma URLs de objetos contra los buckets privados "profile-pictures" y
+    /// "predictions" usando la API REST de Supabase Storage.
     /// </summary>
     public class SupabaseStorageService : ISupabaseStorageService
     {
-        private const string Bucket = "profile-pictures";
+        private const string ProfilePicturesBucket = "profile-pictures";
+        private const string PredictionsBucket = "predictions";
         private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
 
         private static readonly Dictionary<string, string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -45,7 +46,19 @@ namespace backend.Services
             }
         }
 
-        public async Task<string> UploadProfilePictureAsync(Guid authUserId, IFormFile file)
+        public Task<string> UploadProfilePictureAsync(Guid authUserId, IFormFile file)
+            => UploadAsync(ProfilePicturesBucket, authUserId.ToString(), file);
+
+        public Task<string?> GetProfilePictureSignedUrlAsync(string objectPath, int expiresInSeconds = 3600)
+            => GetSignedUrlAsync(ProfilePicturesBucket, objectPath, expiresInSeconds);
+
+        public Task<string> UploadPredictionImageAsync(int userProfileId, IFormFile file)
+            => UploadAsync(PredictionsBucket, userProfileId.ToString(), file);
+
+        public Task<string?> GetPredictionImageSignedUrlAsync(string objectPath, int expiresInSeconds = 3600)
+            => GetSignedUrlAsync(PredictionsBucket, objectPath, expiresInSeconds);
+
+        private async Task<string> UploadAsync(string bucket, string ownerFolder, IFormFile file)
         {
             if (file is null || file.Length == 0)
                 throw new ArgumentException("El archivo es requerido.");
@@ -61,13 +74,13 @@ namespace backend.Services
 
             // El nombre del objeto se genera en el servidor (no se usa el nombre original
             // del archivo) para evitar path traversal e inyección de rutas.
-            string objectPath = $"{authUserId}/{Guid.NewGuid()}.{extension}";
+            string objectPath = $"{ownerFolder}/{Guid.NewGuid()}.{extension}";
 
             using Stream stream = file.OpenReadStream();
             using var content = new StreamContent(stream);
             content.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"object/{Bucket}/{objectPath}")
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"object/{bucket}/{objectPath}")
             {
                 Content = content
             };
@@ -85,12 +98,12 @@ namespace backend.Services
             return objectPath;
         }
 
-        public async Task<string?> GetProfilePictureSignedUrlAsync(string objectPath, int expiresInSeconds = 3600)
+        private async Task<string?> GetSignedUrlAsync(string bucket, string objectPath, int expiresInSeconds)
         {
             if (string.IsNullOrWhiteSpace(objectPath) || string.IsNullOrWhiteSpace(_options.ServiceRoleKey))
                 return null;
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"object/sign/{Bucket}/{objectPath}")
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"object/sign/{bucket}/{objectPath}")
             {
                 Content = new StringContent(
                     JsonSerializer.Serialize(new { expiresIn = expiresInSeconds }),

@@ -62,6 +62,23 @@ namespace backend.Services
             return await MapToDtoAsync(updated);
         }
 
+        public async Task<UserProfileDto?> UpdateProfileAsync(Guid authUserId, string? name, string? lastName, int? age)
+        {
+            User_Profile? profile = await _repository.GetByAuthUserIdAsync(authUserId);
+            if (profile is null)
+                return null;
+
+            if (!string.IsNullOrWhiteSpace(name))
+                profile.Name = name;
+            if (!string.IsNullOrWhiteSpace(lastName))
+                profile.LastName = lastName;
+            if (age.HasValue)
+                profile.Age = age.Value;
+
+            User_Profile updated = await _repository.UpdateAsync(profile);
+            return await MapToDtoAsync(updated);
+        }
+
         private async Task<UserProfileDto> MapToDtoAsync(User_Profile profile)
         {
             UserProfileDto dto = _mapper.Map<UserProfileDto>(profile);
