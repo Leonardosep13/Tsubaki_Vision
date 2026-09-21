@@ -14,6 +14,8 @@ export type DiagnosisRequest = {
   age: number;
 };
 
+export type SavePredictionRequest = DiagnosisRequest & DiagnosisResult;
+
 export type PredictionHistoryItem = {
   predictionId: number;
   skinDisease: string;
@@ -43,9 +45,37 @@ export const predictionsApi = {
     return apiFetch("/api/predictions/diagnosis", {
       method: "POST",
       body: form,
+      // El modelo de IA puede tardar más que una llamada API normal.
+      timeoutMs: 60_000,
+    });
+  },
+
+  /**
+   * Persiste un diagnóstico ya generado (el usuario decidió guardarlo).
+   * Endpoint: POST /api/predictions (multipart/form-data)
+   */
+  save: (req: SavePredictionRequest): Promise<Response> => {
+    const form = new FormData();
+    form.append("file", req.file, req.file.name);
+    form.append("zone", req.zone);
+    form.append("symptoms", req.symptoms);
+    form.append("additionalInfo", req.additionalInfo);
+    form.append("age", String(req.age));
+    form.append("skinDisease", req.skinDisease);
+    form.append("aiFeedback", req.aiFeedback);
+    form.append("percentDangerLevel", String(req.percentDangerLevel));
+
+    return apiFetch("/api/predictions", {
+      method: "POST",
+      body: form,
+      timeoutMs: 30_000,
     });
   },
 
   /** Historial de predicciones del usuario autenticado. */
   getHistory: (): Promise<Response> => apiFetch("/api/predictions"),
+
+  /** Elimina una predicción del historial. */
+  delete: (predictionId: number): Promise<Response> =>
+    apiFetch(`/api/predictions/${predictionId}`, { method: "DELETE" }),
 };

@@ -58,6 +58,9 @@ namespace backend.Services
         public Task<string?> GetPredictionImageSignedUrlAsync(string objectPath, int expiresInSeconds = 3600)
             => GetSignedUrlAsync(PredictionsBucket, objectPath, expiresInSeconds);
 
+        public Task DeletePredictionImageAsync(string objectPath)
+            => DeleteAsync(PredictionsBucket, objectPath);
+
         private async Task<string> UploadAsync(string bucket, string ownerFolder, IFormFile file)
         {
             if (file is null || file.Length == 0)
@@ -127,6 +130,19 @@ namespace backend.Services
                 return null;
 
             return $"{_options.Url.TrimEnd('/')}/storage/v1{signedPath}";
+        }
+
+        private async Task DeleteAsync(string bucket, string objectPath)
+        {
+            if (string.IsNullOrWhiteSpace(objectPath) || string.IsNullOrWhiteSpace(_options.ServiceRoleKey))
+                return;
+
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"object/{bucket}/{objectPath}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ServiceRoleKey);
+            request.Headers.Add("apikey", _options.ServiceRoleKey);
+
+            // Best-effort: si Supabase falla al borrar el objeto no bloqueamos el borrado del registro.
+            using HttpResponseMessage response = await _httpClient.SendAsync(request);
         }
     }
 }

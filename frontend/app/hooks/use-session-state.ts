@@ -12,6 +12,8 @@ import type { SessionContextValue, UserProfile } from "../context/session-contex
 export function useSessionState(): SessionContextValue {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   // Verificar sesión existente al montar (la cookie viaja sola)
   useEffect(() => {
@@ -24,9 +26,17 @@ export function useSessionState(): SessionContextValue {
         if (res.ok && !cancelled) {
           const profile: UserProfile = await res.json();
           setUser(profile);
+        } else if (res.status !== 401 && !cancelled) {
+          setSessionError("El backend no respondió correctamente.");
+          setUser(null);
         }
       } catch {
-        // Sin sesión válida — user se queda null
+        if (!cancelled) {
+          setSessionError(
+            "No se pudo comprobar tu sesión. Inténtalo de nuevo más tarde.",
+          );
+          setUser(null);
+        }
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -38,6 +48,12 @@ export function useSessionState(): SessionContextValue {
     return () => {
       cancelled = true;
     };
+  }, [retryKey]);
+
+  const retrySession = useCallback(() => {
+    setLoading(true);
+    setSessionError(null);
+    setRetryKey((currentKey) => currentKey + 1);
   }, []);
 
   const login = useCallback(async (accessToken: string, profileData?: SyncProfileData) => {
@@ -67,5 +83,13 @@ export function useSessionState(): SessionContextValue {
     setUser(null);
   }, []);
 
-  return { user, loading, login, logout, setUser };
+  return {
+    user,
+    loading,
+    sessionError,
+    retrySession,
+    login,
+    logout,
+    setUser,
+  };
 }

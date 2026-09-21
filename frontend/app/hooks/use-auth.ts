@@ -26,8 +26,12 @@ export function useAuth(): { user: UserProfile | null; loading: boolean } {
  * Hook-guarda para páginas públicas (login, register).
  * Redirige a /dashboard si ya hay una sesión activa.
  */
-export function useGuest(): { loading: boolean } {
-  const { user, loading } = useSession();
+export function useGuest(): {
+  loading: boolean;
+  sessionError: string | null;
+  retrySession: () => void;
+} {
+  const { user, loading, sessionError, retrySession } = useSession();
   const router = useRouter();
 
   useEffect(() => {
@@ -36,5 +40,5 @@ export function useGuest(): { loading: boolean } {
     }
   }, [loading, user, router]);
 
-  return { loading };
+  return { loading, sessionError, retrySession };
 }

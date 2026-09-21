@@ -11,13 +11,33 @@ type AuthPageProps = {
 };
 
 export function AuthPage({ mode }: AuthPageProps) {
-  const { loading: sessionLoading } = useGuest();
+  const { loading: sessionLoading, sessionError, retrySession } = useGuest();
 
   if (sessionLoading) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
-        <span className="size-5 animate-spin rounded-full border-2 border-[#E17171] border-t-transparent" />
+        <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
       </main>
+    );
+  }
+
+  if (sessionError) {
+    return (
+      <AuthLayout
+        eyebrow="Conexión requerida"
+        title="No podemos comprobar tu sesión"
+        description={sessionError}
+        footer="Comprueba la conexión y vuelve a intentarlo."
+        showLegalNotice={false}
+      >
+        <button
+          type="button"
+          onClick={retrySession}
+          className="w-full rounded-xl bg-[#3F7D89] px-4 py-3 font-semibold text-white transition hover:bg-[#2F6169] focus:ring-2 focus:ring-[#3F7D89]/30 focus:outline-none"
+        >
+          Reintentar conexión
+        </button>
+      </AuthLayout>
     );
   }
 
@@ -32,7 +52,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             ¿Ya tienes una cuenta?{" "}
             <Link
               href="/auth"
-              className="font-semibold text-[#C95F5F] underline-offset-4 hover:underline"
+              className="font-semibold text-[#2F6169] underline-offset-4 hover:underline"
             >
               Iniciar sesión
             </Link>
@@ -53,7 +73,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           ¿Aún no tienes una cuenta?{" "}
           <Link
             href="/auth?mode=register"
-            className="font-semibold text-[#C95F5F] underline-offset-4 hover:underline"
+            className="font-semibold text-[#2F6169] underline-offset-4 hover:underline"
           >
             Crear cuenta
           </Link>

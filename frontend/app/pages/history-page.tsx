@@ -56,6 +56,16 @@ export function HistoryPage() {
     };
   }, [user]);
 
+  async function handleDeletePrediction(predictionId: number) {
+    const res = await predictionsApi.delete(predictionId);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
+      throw new Error(msg);
+    }
+    setItems((current) => current.filter((item) => item.predictionId !== predictionId));
+  }
+
   async function handleLogout() {
     await logout();
     router.replace("/auth");
@@ -66,7 +76,7 @@ export function HistoryPage() {
     return (
       <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
         <div className="flex items-center gap-3 text-zinc-600">
-          <span className="size-5 animate-spin rounded-full border-2 border-[#E17171] border-t-transparent" />
+          <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
           Cargando tu espacio...
         </div>
       </main>
@@ -92,7 +102,7 @@ export function HistoryPage() {
 
         {isLoading ? (
           <div className="flex items-center gap-3 rounded-3xl bg-white p-6 text-zinc-600 shadow-sm">
-            <span className="size-5 animate-spin rounded-full border-2 border-[#E17171] border-t-transparent" />
+            <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
             Cargando historial...
           </div>
         ) : errorMessage ? (
@@ -100,7 +110,7 @@ export function HistoryPage() {
             {errorMessage}
           </div>
         ) : (
-          <PredictionHistoryList items={items} />
+          <PredictionHistoryList items={items} onDelete={handleDeletePrediction} />
         )}
       </section>
     </UserLayout>

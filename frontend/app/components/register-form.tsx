@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../context/session-context";
 import { authApi } from "../api/auth";
+import { ImageCropModal } from "./image-crop-modal";
 
 const ACCEPTED_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PICTURE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -25,6 +26,10 @@ export function RegisterForm() {
   const [lastName, setLastName] = useState("");
   const [pictureFile, setPictureFile] = useState<File | null>(null);
   const [picturePreviewUrl, setPicturePreviewUrl] = useState<string | null>(null);
+  const [pendingPicture, setPendingPicture] = useState<{
+    src: string;
+    name: string;
+  } | null>(null);
   const [age, setAge] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,6 +54,17 @@ export function RegisterForm() {
     }
 
     setPictureError("");
+    setPendingPicture({ src: URL.createObjectURL(file), name: file.name });
+  }
+
+  function handleCropCancel() {
+    if (pendingPicture) URL.revokeObjectURL(pendingPicture.src);
+    setPendingPicture(null);
+  }
+
+  function handleCropConfirm(file: File) {
+    if (pendingPicture) URL.revokeObjectURL(pendingPicture.src);
+    setPendingPicture(null);
     handlePictureSelected(file);
   }
 
@@ -130,7 +146,7 @@ export function RegisterForm() {
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
           placeholder="nombre@correo.com"
         />
       </div>
@@ -150,7 +166,7 @@ export function RegisterForm() {
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+            className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
             placeholder="Tu nombre"
           />
         </div>
@@ -169,7 +185,7 @@ export function RegisterForm() {
             required
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
-            className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+            className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
             placeholder="Tu apellido"
           />
         </div>
@@ -190,7 +206,7 @@ export function RegisterForm() {
           required
           value={age}
           onChange={(event) => setAge(event.target.value)}
-          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
           placeholder="Tu edad"
         />
       </div>
@@ -217,8 +233,8 @@ export function RegisterForm() {
           onDrop={handlePictureDrop}
           className={`flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition ${
             isDraggingPicture
-              ? "border-[#E17171] bg-[#FFF4F4]"
-              : "border-[#EED1D1] bg-[#FFF9F9] hover:border-[#E17171] hover:bg-[#FFF7F7]"
+              ? "border-[#3F7D89] bg-[#E7F3F4]"
+              : "border-[#EED1D1] bg-[#FFF9F9] hover:border-[#3F7D89] hover:bg-[#E7F3F4]"
           }`}
         >
           {picturePreviewUrl ? (
@@ -231,7 +247,7 @@ export function RegisterForm() {
               className="size-20 rounded-full object-cover"
             />
           ) : (
-            <span className="grid size-12 place-items-center rounded-full bg-[#FBE1E1] text-xl text-[#E17171]">
+            <span className="grid size-12 place-items-center rounded-full bg-[#D8ECEE] text-xl text-[#3F7D89]">
               +
             </span>
           )}
@@ -269,7 +285,7 @@ export function RegisterForm() {
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
           placeholder="Crea una contraseña"
         />
       </div>
@@ -288,7 +304,7 @@ export function RegisterForm() {
           required
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
-          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
           placeholder="Repite la contraseña"
         />
       </div>
@@ -309,10 +325,21 @@ export function RegisterForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-xl bg-[#E17171] px-4 py-3.5 font-semibold text-white shadow-[0_10px_24px_rgba(225,113,113,0.25)] transition hover:-translate-y-0.5 hover:bg-[#C95F5F] disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-xl bg-[#3F7D89] px-4 py-3.5 font-semibold text-white shadow-[0_10px_24px_rgba(63,125,137,0.25)] transition hover:-translate-y-0.5 hover:bg-[#2F6169] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? "Creando cuenta..." : "Crear cuenta"}
       </button>
+
+      {pendingPicture && (
+        <ImageCropModal
+          imageSrc={pendingPicture.src}
+          fileName={pendingPicture.name}
+          aspect={1}
+          cropShape="round"
+          onCancel={handleCropCancel}
+          onConfirm={handleCropConfirm}
+        />
+      )}
     </form>
   );
 }

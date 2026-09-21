@@ -44,7 +44,7 @@ export function LegalLayout({
           </Link>
           <Link
             href="/login"
-            className="text-xs font-medium text-[#C95F5F] hover:underline underline-offset-4"
+            className="text-xs font-medium text-[#2F6169] hover:underline underline-offset-4"
           >
             ← Volver al inicio
           </Link>
@@ -108,7 +108,7 @@ export function LegalLayout({
                 a{" "}
                 <a
                   href="mailto:hola@tsubakivision.com"
-                  className="font-medium text-[#C95F5F] hover:underline underline-offset-2"
+                  className="font-medium text-[#2F6169] hover:underline underline-offset-2"
                 >
                   hola@tsubakivision.com
                 </a>

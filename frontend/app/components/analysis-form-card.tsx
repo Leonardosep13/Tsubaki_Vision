@@ -32,6 +32,7 @@ export function AnalysisFormCard({
   const [isDragging, setIsDragging] = useState(false);
   const [pasteHint, setPasteHint] = useState(false);
   const dropRef = useRef<HTMLLabelElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   // ── Drag & Drop ──────────────────────────────────────────────────────────
   function handleDragOver(e: DragEvent<HTMLLabelElement>) {
@@ -101,10 +102,10 @@ export function AnalysisFormCard({
           className={[
             "group relative mt-5 flex min-h-105 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed transition",
             isDragging
-              ? "border-[#E17171] bg-[#FFF0F0] scale-[1.01]"
+              ? "border-[#3F7D89] bg-[#E7F3F4] scale-[1.01]"
               : pasteHint
                 ? "border-emerald-400 bg-emerald-50"
-                : "border-[#E7B1B1] bg-white hover:border-[#E17171] hover:bg-[#FFF7F7]",
+                : "border-[#E7B1B1] bg-white hover:border-[#3F7D89] hover:bg-[#E7F3F4]",
           ].join(" ")}
         >
           {previewUrl ? (
@@ -124,7 +125,7 @@ export function AnalysisFormCard({
             <div className="max-w-xs px-6 text-center">
               {isDragging ? (
                 <>
-                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#FBE1E1] text-3xl text-[#E17171]">
+                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#D8ECEE] text-3xl text-[#3F7D89]">
                     ↓
                   </span>
                   <p className="mt-5 font-semibold text-zinc-800">
@@ -142,7 +143,7 @@ export function AnalysisFormCard({
                 </>
               ) : (
                 <>
-                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#FBE1E1] text-3xl text-[#E17171] transition group-hover:scale-105">
+                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#D8ECEE] text-3xl text-[#3F7D89] transition group-hover:scale-105">
                     +
                   </span>
                   <p className="mt-5 font-semibold text-zinc-800">
@@ -168,9 +169,28 @@ export function AnalysisFormCard({
           />
         </label>
 
-        <p className="mt-3 truncate text-xs text-zinc-500">
-          {fileName || "Aún no has seleccionado un archivo"}
-        </p>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="truncate text-xs text-zinc-500">
+            {fileName || "Aún no has seleccionado un archivo"}
+          </p>
+          <button
+            type="button"
+            onClick={() => cameraInputRef.current?.click()}
+            className="shrink-0 rounded-full border border-[#E7B1B1] px-3 py-1.5 text-xs font-medium text-[#A24D4D] transition hover:border-[#3F7D89] hover:bg-[#E7F3F4]"
+          >
+            Tomar foto
+          </button>
+        </div>
+
+        {/* capture="environment" opens the rear camera directly on mobile browsers */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          onChange={onImageChange}
+          className="sr-only"
+        />
       </section>
 
       <section className="rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
@@ -202,7 +222,7 @@ export function AnalysisFormCard({
                 value={user.name + " " + user.lastName}
                 disabled
                 required
-                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
                 placeholder="Nombre completo"
               />
             </div>
@@ -222,7 +242,7 @@ export function AnalysisFormCard({
                 max="120"
                 value={user.age}
                 disabled
-                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
                 placeholder="Ej. 28"
               />
             </div>
@@ -240,7 +260,7 @@ export function AnalysisFormCard({
               name="skinZone"
               required
               defaultValue=""
-              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
             >
               <option value="" disabled>
                 Selecciona una zona
@@ -265,7 +285,7 @@ export function AnalysisFormCard({
               id="symptoms"
               name="symptoms"
               type="text"
-              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
               placeholder="Ej. irritación, cambio de color, picazón"
             />
           </div>
@@ -281,7 +301,7 @@ export function AnalysisFormCard({
               id="notes"
               name="notes"
               rows={5}
-              className="w-full resize-none rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:ring-3 focus:ring-[#E17171]/15"
+              className="w-full resize-none rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
               placeholder="Agrega información relevante para el análisis..."
             />
           </div>
@@ -298,7 +318,7 @@ export function AnalysisFormCard({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E17171] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#C95F5F] focus:ring-4 focus:ring-[#E17171]/25 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3F7D89] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#2F6169] focus:ring-4 focus:ring-[#3F7D89]/25 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>

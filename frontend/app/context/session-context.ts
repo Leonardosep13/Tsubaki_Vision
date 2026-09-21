@@ -17,6 +17,10 @@ export type SessionContextValue = {
   user: UserProfile | null;
   /** true mientras se verifica la sesión inicial contra el backend. */
   loading: boolean;
+  /** Mensaje cuando no fue posible comprobar la sesión contra el backend. */
+  sessionError: string | null;
+  /** Repite la comprobación inicial de sesión. */
+  retrySession: () => void;
   /**
    * Establece la cookie HTTP-only, sincroniza el perfil y actualiza el estado.
    * `profileData` solo se usa la primera vez que se crea el perfil (registro).

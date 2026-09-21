@@ -52,6 +52,25 @@ namespace backend.Controllers
 			}
 		}
 
+		[HttpPost]
+		[RequestSizeLimit(10 * 1024 * 1024)]
+		public async Task<IActionResult> SavePrediction([FromForm] SavePredictionRequestDto request, CancellationToken cancellationToken)
+		{
+			if (request.File is null || request.File.Length == 0)
+			{
+				return BadRequest(new { message = "Selecciona una imagen valida." });
+			}
+
+			UserProfileDto? profile = await GetCurrentProfileAsync();
+			if (profile is null)
+			{
+				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+			}
+
+			PredictionHistoryItemDto saved = await _predictionService.SavePredictionAsync(profile.UserProfileId, request, cancellationToken);
+			return CreatedAtAction(nameof(GetHistory), new { }, saved);
+		}
+
 		[HttpGet]
 		public async Task<IActionResult> GetHistory(CancellationToken cancellationToken)
 		{
@@ -63,6 +82,30 @@ namespace backend.Controllers
 
 			IEnumerable<PredictionHistoryItemDto> history = await _predictionService.GetHistoryAsync(profile.UserProfileId, cancellationToken);
 			return Ok(history);
+		}
+
+		[HttpDelete("{id:int}")]
+		public async Task<IActionResult> DeletePrediction(int id, CancellationToken cancellationToken)
+		{
+			UserProfileDto? profile = await GetCurrentProfileAsync();
+			if (profile is null)
+			{
+				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+			}
+
+			try
+			{
+				await _predictionService.DeletePredictionAsync(profile.UserProfileId, id, cancellationToken);
+				return NoContent();
+			}
+			catch (KeyNotFoundException ex)
+			{
+				return NotFound(new { message = ex.Message });
+			}
+			catch (UnauthorizedAccessException)
+			{
+				return Forbid(JwtBearerDefaults.AuthenticationScheme);
+			}
 		}
 
 		private async Task<UserProfileDto?> GetCurrentProfileAsync()

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
+import { ImageCropModal } from "../components/image-crop-modal";
 import { authApi } from "../api/auth";
 
 const ACCEPTED_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -24,6 +25,10 @@ export function ProfilePage() {
   const [isUploadingPicture, setIsUploadingPicture] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [pendingPicture, setPendingPicture] = useState<{
+    src: string;
+    name: string;
+  } | null>(null);
 
   // Precarga los campos editables la primera vez que llega el perfil
   // (patrón "adjusting state during render", sin useEffect).
@@ -66,8 +71,9 @@ export function ProfilePage() {
     }
   }
 
-  async function handlePictureChange(event: ChangeEvent<HTMLInputElement>) {
+  function handlePictureChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
 
     if (!ACCEPTED_PICTURE_TYPES.includes(file.type)) {
@@ -81,6 +87,17 @@ export function ProfilePage() {
 
     setMessage("");
     setErrorMessage("");
+    setPendingPicture({ src: URL.createObjectURL(file), name: file.name });
+  }
+
+  function handleCropCancel() {
+    if (pendingPicture) URL.revokeObjectURL(pendingPicture.src);
+    setPendingPicture(null);
+  }
+
+  async function handleCropConfirm(file: File) {
+    if (pendingPicture) URL.revokeObjectURL(pendingPicture.src);
+    setPendingPicture(null);
     setIsUploadingPicture(true);
 
     try {
@@ -100,7 +117,6 @@ export function ProfilePage() {
       );
     } finally {
       setIsUploadingPicture(false);
-      event.target.value = "";
     }
   }
 
@@ -114,7 +130,7 @@ export function ProfilePage() {
     return (
       <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
         <div className="flex items-center gap-3 text-zinc-600">
-          <span className="size-5 animate-spin rounded-full border-2 border-[#E17171] border-t-transparent" />
+          <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
           Cargando tu espacio...
         </div>
       </main>
@@ -148,7 +164,7 @@ export function ProfilePage() {
                 className="size-32 rounded-full object-cover"
               />
             ) : (
-              <span className="grid size-32 place-items-center rounded-full bg-[#E17171] text-4xl font-bold text-white">
+              <span className="grid size-32 place-items-center rounded-full bg-[#3F7D89] text-4xl font-bold text-white">
                 {user.email.charAt(0).toUpperCase()}
               </span>
             )}
@@ -194,7 +210,7 @@ export function ProfilePage() {
                   type="text"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
                 />
               </div>
 
@@ -210,7 +226,7 @@ export function ProfilePage() {
                   type="text"
                   value={lastName}
                   onChange={(event) => setLastName(event.target.value)}
-                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
                 />
               </div>
             </div>
@@ -229,7 +245,7 @@ export function ProfilePage() {
                 max={120}
                 value={age}
                 onChange={(event) => setAge(event.target.value)}
-                className="w-full max-w-40 rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+                className="w-full max-w-40 rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
               />
             </div>
 
@@ -259,13 +275,24 @@ export function ProfilePage() {
             <button
               type="submit"
               disabled={isSaving}
-              className="mt-6 w-full rounded-full bg-[#E17171] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#D45F5F] disabled:opacity-60 sm:w-auto"
+              className="mt-6 w-full rounded-full bg-[#3F7D89] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#2F6169] disabled:opacity-60 sm:w-auto"
             >
               {isSaving ? "Guardando..." : "Guardar cambios"}
             </button>
           </form>
         </div>
       </section>
+
+      {pendingPicture && (
+        <ImageCropModal
+          imageSrc={pendingPicture.src}
+          fileName={pendingPicture.name}
+          aspect={1}
+          cropShape="round"
+          onCancel={handleCropCancel}
+          onConfirm={handleCropConfirm}
+        />
+      )}
     </UserLayout>
   );
 }

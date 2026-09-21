@@ -62,17 +62,20 @@ namespace backend.Services
 				throw new InvalidOperationException("La respuesta de FastAPI no se pudo deserializar.");
 			}
 
-			PredictionDiagnosisDto diagnosis = fastApiResponse.Opinion;
+			return fastApiResponse.Opinion;
+		}
 
+		public async Task<PredictionHistoryItemDto> SavePredictionAsync(int userProfileId, SavePredictionRequestDto request, CancellationToken cancellationToken = default)
+		{
 			string objectPath = await _storageService.UploadPredictionImageAsync(userProfileId, request.File!);
 
 			Prediction prediction = new()
 			{
 				PredictionId = 0,
-				SkinDisease = diagnosis.SkinDisease,
+				SkinDisease = request.SkinDisease,
 				ImageUrl = objectPath,
-				AiFeedback = diagnosis.AiFeedback,
-				PercentDangerLevel = diagnosis.PercentDangerLevel,
+				AiFeedback = request.AiFeedback,
+				PercentDangerLevel = request.PercentDangerLevel,
 				Zone = request.Zone ?? string.Empty,
 				Symptoms = request.Symptoms ?? string.Empty,
 				AdditionalInfo = request.AdditionalInfo ?? string.Empty,
@@ -85,7 +88,10 @@ namespace backend.Services
 
 			await _predictionRepository.CreateAsync(prediction);
 
-			return diagnosis;
+			PredictionHistoryItemDto historyItem = _mapper.Map<PredictionHistoryItemDto>(prediction);
+			historyItem.ImageUrl = await _storageService.GetPredictionImageSignedUrlAsync(objectPath) ?? string.Empty;
+
+			return historyItem;
 		}
 
 		public async Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, CancellationToken cancellationToken = default)
@@ -104,6 +110,23 @@ namespace backend.Services
 			}
 
 			return history;
+		}
+
+		public async Task DeletePredictionAsync(int userProfileId, int predictionId, CancellationToken cancellationToken = default)
+		{
+			Prediction? prediction = await _predictionRepository.GetByIdAsync(predictionId);
+			if (prediction is null)
+			{
+				throw new KeyNotFoundException("La prediccion no existe.");
+			}
+
+			if (prediction.UserProfileId != userProfileId)
+			{
+				throw new UnauthorizedAccessException("No tienes permiso para eliminar esta prediccion.");
+			}
+
+			await _storageService.DeletePredictionImageAsync(prediction.ImageUrl);
+			await _predictionRepository.DeleteAsync(predictionId);
 		}
 	}
 }

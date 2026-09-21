@@ -87,7 +87,7 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
                   className="size-8 shrink-0 rounded-full object-cover"
                 />
               ) : (
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#E17171] text-sm font-bold text-white">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#3F7D89] text-sm font-bold text-white">
                   {user.email.charAt(0).toUpperCase()}
                 </span>
               )}

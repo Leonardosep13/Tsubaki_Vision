@@ -28,6 +28,11 @@ namespace backend.Services
         /// Genera una URL firmada temporal para acceder a la imagen de una predicción.
         /// </summary>
         Task<string?> GetPredictionImageSignedUrlAsync(string objectPath, int expiresInSeconds = 3600);
+
+        /// <summary>
+        /// Elimina la imagen de una predicción del bucket privado "predictions".
+        /// </summary>
+        Task DeletePredictionImageAsync(string objectPath);
     }
 }
 

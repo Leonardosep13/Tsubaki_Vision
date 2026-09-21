@@ -140,7 +140,7 @@ export function PrivacyPage() {
               salvo que exista una obligación legal de conservarlos. Escríbenos a{" "}
               <a
                 href="mailto:hola@tsubakivision.com"
-                className="font-medium text-[#C95F5F] hover:underline"
+                className="font-medium text-[#2F6169] hover:underline"
               >
                 hola@tsubakivision.com
               </a>{" "}
@@ -165,7 +165,7 @@ export function PrivacyPage() {
                 Para ejercer cualquiera de estos derechos, escríbenos a{" "}
                 <a
                   href="mailto:hola@tsubakivision.com"
-                  className="font-medium text-[#C95F5F] hover:underline"
+                  className="font-medium text-[#2F6169] hover:underline"
                 >
                   hola@tsubakivision.com
                 </a>

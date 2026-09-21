@@ -2,10 +2,18 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import Swal from "sweetalert2";
 import type { PredictionHistoryItem } from "../api/predictions";
+import {
+  getRiskLevel,
+  RISK_LEVEL_BAR_COLOR,
+  RISK_LEVEL_LABEL,
+  RISK_LEVEL_TEXT_COLOR,
+} from "../../lib/risk-level";
 
 type PredictionHistoryListProps = {
   items: PredictionHistoryItem[];
+  onDelete: (predictionId: number) => Promise<void>;
 };
 
 function formatDate(value: string): string {
@@ -19,17 +27,41 @@ function formatDate(value: string): string {
 }
 
 function riskColor(percent: number): string {
-  if (percent >= 0.66) return "bg-[#E17171]";
-  if (percent >= 0.33) return "bg-[#F1B24D]";
-  return "bg-emerald-500";
+  return RISK_LEVEL_BAR_COLOR[getRiskLevel(percent)];
+}
+
+async function confirmDelete(item: PredictionHistoryItem): Promise<boolean> {
+  const result = await Swal.fire({
+    title: "¿Eliminar este análisis?",
+    text: `Se eliminará el análisis de "${item.skinDisease}". Esta acción no se puede deshacer.`,
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Eliminar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#DC2626",
+    cancelButtonColor: "#9CA3AF",
+  });
+  return result.isConfirmed;
+}
+
+async function reportDeleteError(err: unknown) {
+  await Swal.fire({
+    icon: "error",
+    title: "No se pudo eliminar",
+    text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
+    confirmButtonColor: "#3F7D89",
+  });
 }
 
 type PredictionDetailModalProps = {
   item: PredictionHistoryItem;
   onClose: () => void;
+  onDelete: (predictionId: number) => Promise<void>;
 };
 
-function PredictionDetailModal({ item, onClose }: PredictionDetailModalProps) {
+function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModalProps) {
+  const [isDeleting, setIsDeleting] = useState(false);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -37,6 +69,19 @@ function PredictionDetailModal({ item, onClose }: PredictionDetailModalProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
+
+  async function handleDeleteClick() {
+    if (!(await confirmDelete(item))) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(item.predictionId);
+      onClose();
+    } catch (err) {
+      await reportDeleteError(err);
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   return (
     <div
@@ -95,6 +140,11 @@ function PredictionDetailModal({ item, onClose }: PredictionDetailModalProps) {
                 style={{ width: `${item.percentDangerLevel * 100}%` }}
               />
             </div>
+            <p
+              className={`mt-1 text-right text-xs font-semibold ${RISK_LEVEL_TEXT_COLOR[getRiskLevel(item.percentDangerLevel)]}`}
+            >
+              {RISK_LEVEL_LABEL[getRiskLevel(item.percentDangerLevel)]}
+            </p>
           </div>
 
           <div className="mt-4 rounded-2xl bg-[#FFF9F9] p-4">
@@ -126,14 +176,36 @@ function PredictionDetailModal({ item, onClose }: PredictionDetailModalProps) {
               </dd>
             </div>
           </dl>
+
+          <button
+            type="button"
+            onClick={handleDeleteClick}
+            disabled={isDeleting}
+            className="mt-5 w-full rounded-full bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
+          >
+            {isDeleting ? "Eliminando..." : "Eliminar análisis"}
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-export function PredictionHistoryList({ items }: PredictionHistoryListProps) {
+export function PredictionHistoryList({ items, onDelete }: PredictionHistoryListProps) {
   const [selectedItem, setSelectedItem] = useState<PredictionHistoryItem | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  async function handleCardDelete(item: PredictionHistoryItem) {
+    if (!(await confirmDelete(item))) return;
+    setDeletingId(item.predictionId);
+    try {
+      await onDelete(item.predictionId);
+    } catch (err) {
+      await reportDeleteError(err);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   if (items.length === 0) {
     return (
@@ -193,6 +265,11 @@ export function PredictionHistoryList({ items }: PredictionHistoryListProps) {
                     style={{ width: `${item.percentDangerLevel * 100}%` }}
                   />
                 </div>
+                <p
+                  className={`mt-1 text-right text-xs font-semibold ${RISK_LEVEL_TEXT_COLOR[getRiskLevel(item.percentDangerLevel)]}`}
+                >
+                  {RISK_LEVEL_LABEL[getRiskLevel(item.percentDangerLevel)]}
+                </p>
               </div>
 
               <p className="mt-3 line-clamp-3 text-sm leading-6 text-zinc-600">
@@ -213,6 +290,14 @@ export function PredictionHistoryList({ items }: PredictionHistoryListProps) {
               >
                 Ver detalle
               </button>
+              <button
+                type="button"
+                onClick={() => handleCardDelete(item)}
+                disabled={deletingId === item.predictionId}
+                className="mt-2 w-full rounded-full bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
+              >
+                {deletingId === item.predictionId ? "Eliminando..." : "Eliminar"}
+              </button>
             </div>
           </article>
         ))}
@@ -222,6 +307,7 @@ export function PredictionHistoryList({ items }: PredictionHistoryListProps) {
         <PredictionDetailModal
           item={selectedItem}
           onClose={() => setSelectedItem(null)}
+          onDelete={onDelete}
         />
       )}
     </>

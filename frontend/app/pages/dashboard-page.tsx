@@ -2,11 +2,14 @@
 
 import { ChangeEvent, FormEvent, useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Swal from "sweetalert2";
 import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
 import { AnalysisFormCard } from "../components/analysis-form-card";
+import { ImageCropModal } from "../components/image-crop-modal";
 import { predictionsApi, type DiagnosisResult } from "../api/predictions";
+import { getRiskLevel, RISK_LEVEL_HEX, RISK_LEVEL_LABEL } from "../../lib/risk-level";
 
 export function DashboardPage() {
   const router = useRouter();
@@ -17,54 +20,152 @@ export function DashboardPage() {
   const [fileName, setFileName] = useState("");
   const [formMessage, setFormMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null);
+
+  // Imagen pendiente de recortar antes de confirmarla como preview final
+  const [pendingImage, setPendingImage] = useState<{
+    src: string;
+    name: string;
+  } | null>(null);
 
   // Guardamos el File real para poder enviarlo (no solo la preview URL)
   const imageFileRef = useRef<File | null>(null);
 
+  function openCropForFile(file: File, fallbackName: string) {
+    setPendingImage({ src: URL.createObjectURL(file), name: file.name || fallbackName });
+    setFormMessage("");
+  }
+
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    openCropForFile(file, "imagen.png");
+  }
+
+  const handleImageFile = useCallback((file: File) => {
+    openCropForFile(file, "imagen-pegada.png");
+  }, []);
+
+  function handleCropCancel() {
+    if (pendingImage) URL.revokeObjectURL(pendingImage.src);
+    setPendingImage(null);
+  }
+
+  function handleCropConfirm(file: File) {
+    if (pendingImage) URL.revokeObjectURL(pendingImage.src);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     imageFileRef.current = file;
     setPreviewUrl(URL.createObjectURL(file));
     setFileName(file.name);
-    setFormMessage("");
-    setDiagnosis(null);
+    setPendingImage(null);
   }
 
-  const handleImageFile = useCallback(
-    (file: File) => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      imageFileRef.current = file;
-      setPreviewUrl(URL.createObjectURL(file));
-      setFileName(file.name || "imagen-pegada.png");
-      setFormMessage("");
-      setDiagnosis(null);
-    },
-    [previewUrl],
-  );
+  function resetAnalysisForm(formEl: HTMLFormElement) {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    imageFileRef.current = null;
+    setPreviewUrl(null);
+    setFileName("");
+    formEl.reset();
+  }
+
+  async function showResultModal(
+    formEl: HTMLFormElement,
+    file: File,
+    result: DiagnosisResult,
+    context: { zone: string; symptoms: string; additionalInfo: string; age: number },
+  ) {
+    const riskPercent = (result.percentDangerLevel * 100).toFixed(1);
+    const riskLevel = getRiskLevel(result.percentDangerLevel);
+    const riskLabel = RISK_LEVEL_LABEL[riskLevel];
+    const riskHex = RISK_LEVEL_HEX[riskLevel];
+
+    const choice = await Swal.fire({
+      title: "Resultado del análisis",
+      html: `
+        <div style="text-align:left">
+          <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Enfermedad detectada</p>
+          <p style="margin:0 0 12px;font-size:18px;font-weight:600;text-transform:capitalize;">${result.skinDisease}</p>
+          <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Nivel de riesgo</p>
+          <p style="margin:0 0 12px;font-size:18px;font-weight:600;">${riskPercent}% · <span style="color:${riskHex}">${riskLabel}</span></p>
+          <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Feedback del modelo</p>
+          <p style="margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${result.aiFeedback}</p>
+        </div>
+      `,
+      showDenyButton: true,
+      confirmButtonText: "Guardar en mi historial",
+      denyButtonText: "Descartar",
+      confirmButtonColor: "#3F7D89",
+      denyButtonColor: "#9CA3AF",
+      focusConfirm: false,
+      width: 560,
+    });
+
+    if (!choice.isConfirmed) return;
+
+    try {
+      const saveRes = await predictionsApi.save({
+        file,
+        zone: context.zone,
+        symptoms: context.symptoms,
+        additionalInfo: context.additionalInfo,
+        age: context.age,
+        ...result,
+      });
+
+      if (!saveRes.ok) {
+        const body = await saveRes.json().catch(() => ({}));
+        const msg = (body as { message?: string }).message ?? `Error ${saveRes.status}`;
+        await Swal.fire({
+          icon: "error",
+          title: "No se pudo guardar",
+          text: msg,
+          confirmButtonColor: "#3F7D89",
+        });
+        return;
+      }
+
+      await Swal.fire({
+        icon: "success",
+        title: "Guardado",
+        text: "El análisis se guardó en tu historial.",
+        confirmButtonColor: "#3F7D89",
+      });
+      resetAnalysisForm(formEl);
+    } catch (err) {
+      await Swal.fire({
+        icon: "error",
+        title: "No se pudo guardar",
+        text:
+          err instanceof Error
+            ? err.message
+            : "No se pudo conectar con el servidor.",
+        confirmButtonColor: "#3F7D89",
+      });
+    }
+  }
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formEl = event.currentTarget;
+
+    if (!user) return;
 
     if (!imageFileRef.current) {
       setFormMessage("Primero selecciona una imagen para analizar.");
       return;
     }
+    const file = imageFileRef.current;
 
-    const data = new FormData(event.currentTarget);
+    const data = new FormData(formEl);
     const zone = (data.get("skinZone") as string) ?? "";
     const symptoms = (data.get("symptoms") as string) ?? "";
     const additionalInfo = (data.get("notes") as string) ?? "";
 
     setIsSubmitting(true);
     setFormMessage("");
-    setDiagnosis(null);
 
     try {
       const res = await predictionsApi.diagnose({
-        file: imageFileRef.current,
+        file,
         zone,
         symptoms,
         additionalInfo,
@@ -79,7 +180,12 @@ export function DashboardPage() {
       }
 
       const result: DiagnosisResult = await res.json();
-      setDiagnosis(result);
+      await showResultModal(formEl, file, result, {
+        zone,
+        symptoms,
+        additionalInfo,
+        age: user.age,
+      });
     } catch (err) {
       setFormMessage(
         err instanceof Error
@@ -101,7 +207,7 @@ export function DashboardPage() {
     return (
       <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
         <div className="flex items-center gap-3 text-zinc-600">
-          <span className="size-5 animate-spin rounded-full border-2 border-[#E17171] border-t-transparent" />
+          <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
           Cargando tu espacio...
         </div>
       </main>
@@ -135,42 +241,18 @@ export function DashboardPage() {
           formMessage={formMessage}
           isSubmitting={isSubmitting}
         />
-
-        {/* Resultado del diagnóstico */}
-        {diagnosis && (
-          <div className="mt-6 rounded-3xl bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-lg font-semibold text-zinc-800">
-              Resultado del análisis
-            </h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl bg-[#FFF9F9] p-4">
-                <p className="text-xs font-medium text-[#A24D4D]">Enfermedad detectada</p>
-                <p className="mt-1 text-lg font-semibold capitalize text-zinc-900">
-                  {diagnosis.skinDisease}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#FFF9F9] p-4">
-                <p className="text-xs font-medium text-[#A24D4D]">Nivel de riesgo</p>
-                <p className="mt-1 text-lg font-semibold text-zinc-900">
-                  {(diagnosis.percentDangerLevel * 100).toFixed(1)}%
-                </p>
-                <div className="mt-2 h-2 rounded-full bg-[#FBE1E1]">
-                  <div
-                    className="h-2 rounded-full bg-[#E17171] transition-all"
-                    style={{ width: `${diagnosis.percentDangerLevel * 100}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 rounded-2xl bg-[#FFF9F9] p-4">
-              <p className="text-xs font-medium text-[#A24D4D]">Feedback del modelo</p>
-              <p className="mt-2 text-sm leading-6 text-zinc-700 whitespace-pre-wrap">
-                {diagnosis.aiFeedback}
-              </p>
-            </div>
-          </div>
-        )}
       </section>
+
+      {pendingImage && (
+        <ImageCropModal
+          imageSrc={pendingImage.src}
+          fileName={pendingImage.name}
+          aspect={4 / 3}
+          cropShape="rect"
+          onCancel={handleCropCancel}
+          onConfirm={handleCropConfirm}
+        />
+      )}
     </UserLayout>
   );
 }

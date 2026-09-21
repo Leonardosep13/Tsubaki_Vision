@@ -59,7 +59,7 @@ export function LoginForm() {
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
           placeholder="nombre@correo.com"
         />
       </div>
@@ -78,7 +78,7 @@ export function LoginForm() {
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#E17171] focus:bg-white focus:ring-3 focus:ring-[#E17171]/15"
+          className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
           placeholder="Ingresa tu contraseña"
         />
       </div>
@@ -95,7 +95,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-xl bg-[#E17171] px-4 py-3.5 font-semibold text-white shadow-[0_10px_24px_rgba(225,113,113,0.25)] transition hover:-translate-y-0.5 hover:bg-[#C95F5F] disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-xl bg-[#3F7D89] px-4 py-3.5 font-semibold text-white shadow-[0_10px_24px_rgba(63,125,137,0.25)] transition hover:-translate-y-0.5 hover:bg-[#2F6169] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? "Iniciando sesión..." : "Iniciar sesión"}
       </button>
