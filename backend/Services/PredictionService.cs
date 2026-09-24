@@ -94,12 +94,11 @@ namespace backend.Services
 			return historyItem;
 		}
 
-		public async Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, CancellationToken cancellationToken = default)
+		public async Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, PredictionFilterDto? filter = null, CancellationToken cancellationToken = default)
 		{
-			IEnumerable<Prediction> predictions = await _predictionRepository.GetAllByUserProfileIdAsync(userProfileId);
+			IEnumerable<Prediction> predictions = await _predictionRepository.GetFilteredByUserProfileIdAsync(userProfileId, filter ?? new PredictionFilterDto());
 
 			List<PredictionHistoryItemDto> history = predictions
-				.OrderByDescending(p => p.CreatedAt)
 				.Select(p => _mapper.Map<PredictionHistoryItemDto>(p))
 				.ToList();
 

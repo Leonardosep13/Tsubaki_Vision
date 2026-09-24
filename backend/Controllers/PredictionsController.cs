@@ -72,7 +72,7 @@ namespace backend.Controllers
 		}
 
 		[HttpGet]
-		public async Task<IActionResult> GetHistory(CancellationToken cancellationToken)
+		public async Task<IActionResult> GetHistory([FromQuery] PredictionFilterDto filter, CancellationToken cancellationToken)
 		{
 			UserProfileDto? profile = await GetCurrentProfileAsync();
 			if (profile is null)
@@ -80,7 +80,7 @@ namespace backend.Controllers
 				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
 			}
 
-			IEnumerable<PredictionHistoryItemDto> history = await _predictionService.GetHistoryAsync(profile.UserProfileId, cancellationToken);
+			IEnumerable<PredictionHistoryItemDto> history = await _predictionService.GetHistoryAsync(profile.UserProfileId, filter, cancellationToken);
 			return Ok(history);
 		}
 

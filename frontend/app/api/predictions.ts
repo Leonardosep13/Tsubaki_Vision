@@ -29,6 +29,14 @@ export type PredictionHistoryItem = {
   createdAt: string;
 };
 
+export type PredictionHistoryFilters = {
+  zone?: string;
+  skinDisease?: string;
+  riskLevel?: "low" | "medium" | "high";
+  dateFrom?: string;
+  dateTo?: string;
+};
+
 export const predictionsApi = {
   /**
    * Envía la imagen y los datos al backend → FastAPI → modelo.
@@ -72,8 +80,18 @@ export const predictionsApi = {
     });
   },
 
-  /** Historial de predicciones del usuario autenticado. */
-  getHistory: (): Promise<Response> => apiFetch("/api/predictions"),
+  /** Historial de predicciones del usuario autenticado (con filtros opcionales). */
+  getHistory: (filters?: PredictionHistoryFilters): Promise<Response> => {
+    const params = new URLSearchParams();
+    if (filters?.zone) params.set("zone", filters.zone);
+    if (filters?.skinDisease) params.set("skinDisease", filters.skinDisease);
+    if (filters?.riskLevel) params.set("riskLevel", filters.riskLevel);
+    if (filters?.dateFrom) params.set("dateFrom", filters.dateFrom);
+    if (filters?.dateTo) params.set("dateTo", filters.dateTo);
+
+    const query = params.toString();
+    return apiFetch(`/api/predictions${query ? `?${query}` : ""}`);
+  },
 
   /** Elimina una predicción del historial. */
   delete: (predictionId: number): Promise<Response> =>

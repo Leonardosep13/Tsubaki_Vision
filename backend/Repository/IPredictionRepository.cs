@@ -1,4 +1,5 @@
 using backend.Models;
+using backend.Models.Dtos.PredictionDtos;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace backend.Repository
@@ -9,5 +10,8 @@ namespace backend.Repository
     /// </summary>
     public interface IPredictionRepository : IGenericRepository<Prediction, int>
     {
-        Task<IEnumerable<Prediction>> GetAllByUserProfileIdAsync(int userProfileId);    }
+        Task<IEnumerable<Prediction>> GetAllByUserProfileIdAsync(int userProfileId);
+
+        Task<IEnumerable<Prediction>> GetFilteredByUserProfileIdAsync(int userProfileId, PredictionFilterDto filter);
+    }
 }

@@ -139,7 +139,7 @@ export function TermsPage() {
                   sospechosa, el usuario debe notificarlo de inmediato a{" "}
                   <a
                     href="mailto:hola@tsubakivision.com"
-                    className="font-medium text-[#2F6169] hover:underline"
+                    className="font-medium text-[#C8503A] hover:underline"
                   >
                     hola@tsubakivision.com
                   </a>
@@ -173,7 +173,7 @@ export function TermsPage() {
               Para cualquier duda relacionada con estos términos, escríbenos a{" "}
               <a
                 href="mailto:hola@tsubakivision.com"
-                className="font-medium text-[#2F6169] hover:underline"
+                className="font-medium text-[#C8503A] hover:underline"
               >
                 hola@tsubakivision.com
               </a>

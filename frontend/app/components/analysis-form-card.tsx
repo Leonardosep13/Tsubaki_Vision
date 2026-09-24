@@ -4,6 +4,7 @@ import Image from "next/image";
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "../context/session-context";
+import { CustomSelect } from "./custom-select";
 
 type AnalysisFormCardProps = {
   previewUrl: string | null;
@@ -17,6 +18,52 @@ type AnalysisFormCardProps = {
 };
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export const SKIN_ZONE_OPTIONS = [
+  { value: "rostro", label: "Rostro" },
+  { value: "cuello", label: "Cuello" },
+  { value: "torso", label: "Torso" },
+  { value: "brazos", label: "Brazos" },
+  { value: "piernas", label: "Piernas" },
+  { value: "otra", label: "Otra" },
+];
+
+function SkinZoneSelect() {
+  const [zone, setZone] = useState("");
+
+  return (
+    <div className="relative">
+      {/* Select real (oculto visualmente) para que el formulario y la
+          validación nativa sigan funcionando con FormData tal cual. */}
+      <select
+        id="skin-zone"
+        name="skinZone"
+        required
+        value={zone}
+        onChange={() => {}}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        <option value="" disabled>
+          Selecciona una zona
+        </option>
+        {SKIN_ZONE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+
+      <CustomSelect
+        options={SKIN_ZONE_OPTIONS}
+        value={zone}
+        onChange={setZone}
+        placeholder="Selecciona una zona"
+      />
+    </div>
+  );
+}
 
 export function AnalysisFormCard({
   previewUrl,
@@ -76,7 +123,7 @@ export function AnalysisFormCard({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="overflow-hidden rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
+      <section className="overflow-hidden rounded-3xl bg-white p-5 shadow-[0_10px_30px_rgba(124,69,69,0.08)] ring-1 ring-white/80 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold">Carga de imagen</h2>
@@ -102,10 +149,10 @@ export function AnalysisFormCard({
           className={[
             "group relative mt-5 flex min-h-105 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed transition",
             isDragging
-              ? "border-[#3F7D89] bg-[#E7F3F4] scale-[1.01]"
+              ? "border-[#E36B52] bg-[#FBE6EA] scale-[1.01]"
               : pasteHint
                 ? "border-emerald-400 bg-emerald-50"
-                : "border-[#E7B1B1] bg-white hover:border-[#3F7D89] hover:bg-[#E7F3F4]",
+                : "border-[#E7B1B1] bg-white hover:border-[#E36B52] hover:bg-[#FBE6EA]",
           ].join(" ")}
         >
           {previewUrl ? (
@@ -125,7 +172,7 @@ export function AnalysisFormCard({
             <div className="max-w-xs px-6 text-center">
               {isDragging ? (
                 <>
-                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#D8ECEE] text-3xl text-[#3F7D89]">
+                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#FADCE2] text-3xl text-[#E36B52]">
                     ↓
                   </span>
                   <p className="mt-5 font-semibold text-zinc-800">
@@ -143,7 +190,7 @@ export function AnalysisFormCard({
                 </>
               ) : (
                 <>
-                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#D8ECEE] text-3xl text-[#3F7D89] transition group-hover:scale-105">
+                  <span className="mx-auto grid size-16 place-items-center rounded-full bg-[#FADCE2] text-3xl text-[#E36B52] transition group-hover:scale-105">
                     +
                   </span>
                   <p className="mt-5 font-semibold text-zinc-800">
@@ -176,7 +223,7 @@ export function AnalysisFormCard({
           <button
             type="button"
             onClick={() => cameraInputRef.current?.click()}
-            className="shrink-0 rounded-full border border-[#E7B1B1] px-3 py-1.5 text-xs font-medium text-[#A24D4D] transition hover:border-[#3F7D89] hover:bg-[#E7F3F4]"
+            className="shrink-0 rounded-full border border-[#E7B1B1] px-3 py-1.5 text-xs font-medium text-[#A24D4D] transition hover:border-[#E36B52] hover:bg-[#FBE6EA]"
           >
             Tomar foto
           </button>
@@ -193,7 +240,7 @@ export function AnalysisFormCard({
         />
       </section>
 
-      <section className="rounded-3xl bg-[#FFF9F9] p-5 sm:p-6">
+      <section className="rounded-3xl bg-white p-5 shadow-[0_10px_30px_rgba(124,69,69,0.08)] ring-1 ring-white/80 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold">Información del análisis</h2>
@@ -222,7 +269,7 @@ export function AnalysisFormCard({
                 value={user.name + " " + user.lastName}
                 disabled
                 required
-                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
+                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
                 placeholder="Nombre completo"
               />
             </div>
@@ -242,7 +289,7 @@ export function AnalysisFormCard({
                 max="120"
                 value={user.age}
                 disabled
-                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
+                className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
                 placeholder="Ej. 28"
               />
             </div>
@@ -255,23 +302,7 @@ export function AnalysisFormCard({
             >
               Zona de la piel
             </label>
-            <select
-              id="skin-zone"
-              name="skinZone"
-              required
-              defaultValue=""
-              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
-            >
-              <option value="" disabled>
-                Selecciona una zona
-              </option>
-              <option value="rostro">Rostro</option>
-              <option value="cuello">Cuello</option>
-              <option value="torso">Torso</option>
-              <option value="brazos">Brazos</option>
-              <option value="piernas">Piernas</option>
-              <option value="otra">Otra</option>
-            </select>
+            <SkinZoneSelect />
           </div>
 
           <div>
@@ -285,7 +316,7 @@ export function AnalysisFormCard({
               id="symptoms"
               name="symptoms"
               type="text"
-              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
+              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
               placeholder="Ej. irritación, cambio de color, picazón"
             />
           </div>
@@ -301,7 +332,7 @@ export function AnalysisFormCard({
               id="notes"
               name="notes"
               rows={5}
-              className="w-full resize-none rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#3F7D89] focus:ring-3 focus:ring-[#3F7D89]/15"
+              className="w-full resize-none rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
               placeholder="Agrega información relevante para el análisis..."
             />
           </div>
@@ -318,7 +349,7 @@ export function AnalysisFormCard({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3F7D89] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#2F6169] focus:ring-4 focus:ring-[#3F7D89]/25 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E36B52] px-5 py-3.5 font-semibold text-white shadow-sm transition hover:bg-[#C8503A] focus:ring-4 focus:ring-[#E36B52]/25 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>

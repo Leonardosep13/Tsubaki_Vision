@@ -81,7 +81,7 @@ export function ImageCropModal({
             step={0.05}
             value={zoom}
             onChange={(event) => setZoom(Number(event.target.value))}
-            className="w-full accent-[#3F7D89]"
+            className="w-full accent-[#E36B52]"
           />
         </div>
 
@@ -98,7 +98,7 @@ export function ImageCropModal({
             type="button"
             onClick={handleConfirm}
             disabled={isProcessing || !croppedAreaPixels}
-            className="rounded-xl bg-[#3F7D89] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2F6169] disabled:opacity-60"
+            className="rounded-xl bg-[#E36B52] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#C8503A] disabled:opacity-60"
           >
             {isProcessing ? "Procesando..." : "Aplicar recorte"}
           </button>

@@ -128,9 +128,9 @@ export function ProfilePage() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
+      <main className="app-gradient-bg grid min-h-screen place-items-center">
         <div className="flex items-center gap-3 text-zinc-600">
-          <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
+          <span className="size-5 animate-spin rounded-full border-2 border-[#E36B52] border-t-transparent" />
           Cargando tu espacio...
         </div>
       </main>
@@ -141,7 +141,7 @@ export function ProfilePage() {
 
   return (
     <UserLayout user={user} onLogout={handleLogout}>
-      <section className="mt-5 rounded-3xl bg-[#F1C7C7] p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
+      <section className="hero-gradient-card mt-5 rounded-3xl p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
         <div className="mb-5">
           <p className="text-sm font-medium text-[#A24D4D]">Tu cuenta</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -164,7 +164,7 @@ export function ProfilePage() {
                 className="size-32 rounded-full object-cover"
               />
             ) : (
-              <span className="grid size-32 place-items-center rounded-full bg-[#3F7D89] text-4xl font-bold text-white">
+              <span className="grid size-32 place-items-center rounded-full bg-[#E36B52] text-4xl font-bold text-white">
                 {user.email.charAt(0).toUpperCase()}
               </span>
             )}
@@ -210,7 +210,7 @@ export function ProfilePage() {
                   type="text"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
+                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E36B52] focus:bg-white focus:ring-3 focus:ring-[#E36B52]/15"
                 />
               </div>
 
@@ -226,7 +226,7 @@ export function ProfilePage() {
                   type="text"
                   value={lastName}
                   onChange={(event) => setLastName(event.target.value)}
-                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
+                  className="w-full rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E36B52] focus:bg-white focus:ring-3 focus:ring-[#E36B52]/15"
                 />
               </div>
             </div>
@@ -245,7 +245,7 @@ export function ProfilePage() {
                 max={120}
                 value={age}
                 onChange={(event) => setAge(event.target.value)}
-                className="w-full max-w-40 rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#3F7D89] focus:bg-white focus:ring-3 focus:ring-[#3F7D89]/15"
+                className="w-full max-w-40 rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E36B52] focus:bg-white focus:ring-3 focus:ring-[#E36B52]/15"
               />
             </div>
 
@@ -275,7 +275,7 @@ export function ProfilePage() {
             <button
               type="submit"
               disabled={isSaving}
-              className="mt-6 w-full rounded-full bg-[#3F7D89] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#2F6169] disabled:opacity-60 sm:w-auto"
+              className="mt-6 w-full rounded-full bg-[#E36B52] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#C8503A] disabled:opacity-60 sm:w-auto"
             >
               {isSaving ? "Guardando..." : "Guardar cambios"}
             </button>

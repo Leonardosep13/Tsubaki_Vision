@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import type { PredictionHistoryItem } from "../api/predictions";
+import { useSession } from "../context/session-context";
+import { generatePredictionPdf } from "../lib/prediction-pdf";
 import {
   getRiskLevel,
   RISK_LEVEL_BAR_COLOR,
@@ -49,7 +51,7 @@ async function reportDeleteError(err: unknown) {
     icon: "error",
     title: "No se pudo eliminar",
     text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
-    confirmButtonColor: "#3F7D89",
+    confirmButtonColor: "#E36B52",
   });
 }
 
@@ -60,7 +62,9 @@ type PredictionDetailModalProps = {
 };
 
 function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModalProps) {
+  const { user } = useSession();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -80,6 +84,27 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
       await reportDeleteError(err);
     } finally {
       setIsDeleting(false);
+    }
+  }
+
+  async function handleDownloadPdf() {
+    if (!user) return;
+    setIsGeneratingPdf(true);
+    try {
+      await generatePredictionPdf(item, {
+        name: user.name,
+        lastName: user.lastName,
+        age: user.age,
+      });
+    } catch {
+      await Swal.fire({
+        icon: "error",
+        title: "No se pudo generar el PDF",
+        text: "Inténtalo de nuevo en unos segundos.",
+        confirmButtonColor: "#E36B52",
+      });
+    } finally {
+      setIsGeneratingPdf(false);
     }
   }
 
@@ -179,9 +204,18 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
 
           <button
             type="button"
+            onClick={handleDownloadPdf}
+            disabled={isGeneratingPdf}
+            className="mt-5 w-full rounded-full bg-[#FBE6EA] px-4 py-2.5 text-sm font-medium text-[#C8503A] transition hover:bg-[#F6D3D3] disabled:opacity-60"
+          >
+            {isGeneratingPdf ? "Generando PDF..." : "Descargar PDF"}
+          </button>
+
+          <button
+            type="button"
             onClick={handleDeleteClick}
             disabled={isDeleting}
-            className="mt-5 w-full rounded-full bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
+            className="mt-2 w-full rounded-full bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
           >
             {isDeleting ? "Eliminando..." : "Eliminar análisis"}
           </button>

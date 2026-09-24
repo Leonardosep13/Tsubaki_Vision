@@ -21,7 +21,7 @@ export function AuthLayout({
   showLegalNotice = true,
 }: AuthLayoutProps) {
   return (
-    <main className="grid min-h-screen place-items-center bg-[#F8EEEE] p-4 sm:p-6 lg:p-8">
+    <main className="app-gradient-bg grid min-h-screen place-items-center p-4 sm:p-6 lg:p-8">
       <section className="grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-[0_24px_80px_rgba(112,56,56,0.14)] lg:grid-cols-[0.9fr_1.1fr]">
         <aside className="relative flex flex-col justify-between overflow-hidden bg-[#E9A8A8] p-6 sm:p-10 lg:min-h-180 lg:p-12">
           <div className="absolute -top-24 -right-20 size-72 rounded-full border border-white/25" />

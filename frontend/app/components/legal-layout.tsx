@@ -24,7 +24,7 @@ export function LegalLayout({
   sections,
 }: LegalLayoutProps) {
   return (
-    <main className="min-h-screen bg-[#F8EEEE]">
+    <main className="app-gradient-bg min-h-screen">
       {/* Header */}
       <header className="sticky top-0 z-10 border-b border-[#EED1D1] bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
@@ -44,7 +44,7 @@ export function LegalLayout({
           </Link>
           <Link
             href="/login"
-            className="text-xs font-medium text-[#2F6169] hover:underline underline-offset-4"
+            className="text-xs font-medium text-[#C8503A] hover:underline underline-offset-4"
           >
             ← Volver al inicio
           </Link>
@@ -108,7 +108,7 @@ export function LegalLayout({
                 a{" "}
                 <a
                   href="mailto:hola@tsubakivision.com"
-                  className="font-medium text-[#2F6169] hover:underline underline-offset-2"
+                  className="font-medium text-[#C8503A] hover:underline underline-offset-2"
                 >
                   hola@tsubakivision.com
                 </a>

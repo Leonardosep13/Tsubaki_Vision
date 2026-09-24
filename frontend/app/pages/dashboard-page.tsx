@@ -93,7 +93,7 @@ export function DashboardPage() {
       showDenyButton: true,
       confirmButtonText: "Guardar en mi historial",
       denyButtonText: "Descartar",
-      confirmButtonColor: "#3F7D89",
+      confirmButtonColor: "#E36B52",
       denyButtonColor: "#9CA3AF",
       focusConfirm: false,
       width: 560,
@@ -118,7 +118,7 @@ export function DashboardPage() {
           icon: "error",
           title: "No se pudo guardar",
           text: msg,
-          confirmButtonColor: "#3F7D89",
+          confirmButtonColor: "#E36B52",
         });
         return;
       }
@@ -127,7 +127,7 @@ export function DashboardPage() {
         icon: "success",
         title: "Guardado",
         text: "El análisis se guardó en tu historial.",
-        confirmButtonColor: "#3F7D89",
+        confirmButtonColor: "#E36B52",
       });
       resetAnalysisForm(formEl);
     } catch (err) {
@@ -138,7 +138,7 @@ export function DashboardPage() {
           err instanceof Error
             ? err.message
             : "No se pudo conectar con el servidor.",
-        confirmButtonColor: "#3F7D89",
+        confirmButtonColor: "#E36B52",
       });
     }
   }
@@ -205,9 +205,9 @@ export function DashboardPage() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
+      <main className="app-gradient-bg grid min-h-screen place-items-center">
         <div className="flex items-center gap-3 text-zinc-600">
-          <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
+          <span className="size-5 animate-spin rounded-full border-2 border-[#E36B52] border-t-transparent" />
           Cargando tu espacio...
         </div>
       </main>
@@ -218,7 +218,7 @@ export function DashboardPage() {
 
   return (
     <UserLayout user={user} onLogout={handleLogout}>
-      <section className="mt-5 rounded-3xl bg-[#F1C7C7] p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
+      <section className="hero-gradient-card mt-5 rounded-3xl p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
         <div className="mb-5">
           <p className="text-sm font-medium text-[#A24D4D]">
             Evaluación dermatológica

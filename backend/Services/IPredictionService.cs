@@ -8,7 +8,7 @@ namespace backend.Services
 
         Task<PredictionHistoryItemDto> SavePredictionAsync(int userProfileId, SavePredictionRequestDto request, CancellationToken cancellationToken = default);
 
-        Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, CancellationToken cancellationToken = default);
+        Task<IEnumerable<PredictionHistoryItemDto>> GetHistoryAsync(int userProfileId, PredictionFilterDto? filter = null, CancellationToken cancellationToken = default);
 
         Task DeletePredictionAsync(int userProfileId, int predictionId, CancellationToken cancellationToken = default);
     }

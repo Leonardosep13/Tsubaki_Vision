@@ -6,7 +6,29 @@ import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
 import { PredictionHistoryList } from "../components/prediction-history-list";
+import { CustomSelect } from "../components/custom-select";
+import { SKIN_ZONE_OPTIONS } from "../components/analysis-form-card";
 import { predictionsApi, type PredictionHistoryItem } from "../api/predictions";
+import { RISK_LEVEL_LABEL, type RiskLevel } from "../../lib/risk-level";
+
+const ZONE_FILTER_OPTIONS = [{ value: "", label: "Todas las zonas" }, ...SKIN_ZONE_OPTIONS];
+
+const RISK_FILTER_OPTIONS = [
+  { value: "", label: "Todos los niveles" },
+  ...(Object.keys(RISK_LEVEL_LABEL) as RiskLevel[]).map((level) => ({
+    value: level,
+    label: RISK_LEVEL_LABEL[level],
+  })),
+];
+
+type HistoryFilters = {
+  zone: string;
+  riskLevel: string;
+  dateFrom: string;
+  dateTo: string;
+};
+
+const EMPTY_FILTERS: HistoryFilters = { zone: "", riskLevel: "", dateFrom: "", dateTo: "" };
 
 export function HistoryPage() {
   const router = useRouter();
@@ -16,6 +38,7 @@ export function HistoryPage() {
   const [items, setItems] = useState<PredictionHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const [filters, setFilters] = useState<HistoryFilters>(EMPTY_FILTERS);
 
   useEffect(() => {
     if (!user) return;
@@ -27,7 +50,12 @@ export function HistoryPage() {
       setErrorMessage("");
 
       try {
-        const res = await predictionsApi.getHistory();
+        const res = await predictionsApi.getHistory({
+          zone: filters.zone || undefined,
+          riskLevel: (filters.riskLevel || undefined) as "low" | "medium" | "high" | undefined,
+          dateFrom: filters.dateFrom || undefined,
+          dateTo: filters.dateTo || undefined,
+        });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
@@ -54,7 +82,10 @@ export function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, filters]);
+
+  const hasActiveFilters =
+    filters.zone !== "" || filters.riskLevel !== "" || filters.dateFrom !== "" || filters.dateTo !== "";
 
   async function handleDeletePrediction(predictionId: number) {
     const res = await predictionsApi.delete(predictionId);
@@ -74,9 +105,9 @@ export function HistoryPage() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#F8EEEE]">
+      <main className="app-gradient-bg grid min-h-screen place-items-center">
         <div className="flex items-center gap-3 text-zinc-600">
-          <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
+          <span className="size-5 animate-spin rounded-full border-2 border-[#E36B52] border-t-transparent" />
           Cargando tu espacio...
         </div>
       </main>
@@ -87,7 +118,7 @@ export function HistoryPage() {
 
   return (
     <UserLayout user={user} onLogout={handleLogout}>
-      <section className="mt-5 rounded-3xl bg-[#F1C7C7] p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
+      <section className="hero-gradient-card mt-5 rounded-3xl p-4 shadow-[0_18px_50px_rgba(124,69,69,0.08)] sm:p-6">
         <div className="mb-5">
           <p className="text-sm font-medium text-[#A24D4D]">
             Evaluación dermatológica
@@ -100,9 +131,48 @@ export function HistoryPage() {
           </p>
         </div>
 
+        <div className="mb-4 grid gap-3 rounded-3xl bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+          <CustomSelect
+            options={ZONE_FILTER_OPTIONS}
+            value={filters.zone}
+            onChange={(zone) => setFilters((current) => ({ ...current, zone }))}
+            placeholder="Todas las zonas"
+          />
+          <CustomSelect
+            options={RISK_FILTER_OPTIONS}
+            value={filters.riskLevel}
+            onChange={(riskLevel) => setFilters((current) => ({ ...current, riskLevel }))}
+            placeholder="Todos los niveles"
+          />
+          <input
+            type="date"
+            value={filters.dateFrom}
+            onChange={(e) =>
+              setFilters((current) => ({ ...current, dateFrom: e.target.value }))
+            }
+            className="rounded-2xl border border-[#EED1D1] bg-white px-4 py-3 text-sm text-zinc-700 outline-none transition focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
+          />
+          <input
+            type="date"
+            value={filters.dateTo}
+            onChange={(e) =>
+              setFilters((current) => ({ ...current, dateTo: e.target.value }))
+            }
+            className="rounded-2xl border border-[#EED1D1] bg-white px-4 py-3 text-sm text-zinc-700 outline-none transition focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
+          />
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_FILTERS)}
+            disabled={!hasActiveFilters}
+            className="rounded-2xl bg-[#FBE6EA] px-4 py-3 text-sm font-medium text-[#C8503A] transition hover:bg-[#F6D3D3] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Limpiar filtros
+          </button>
+        </div>
+
         {isLoading ? (
           <div className="flex items-center gap-3 rounded-3xl bg-white p-6 text-zinc-600 shadow-sm">
-            <span className="size-5 animate-spin rounded-full border-2 border-[#3F7D89] border-t-transparent" />
+            <span className="size-5 animate-spin rounded-full border-2 border-[#E36B52] border-t-transparent" />
             Cargando historial...
           </div>
         ) : errorMessage ? (
