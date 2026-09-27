@@ -1,15 +1,113 @@
-name: modular
+name: tsubaki
+
+# ─── Redes ────────────────────────────────────────────────────────────────────
+#
+#  frontend-backend   → sólo frontend y backend
+#  backend-models     → sólo backend y models
+#
+#  El servicio "models" NO tiene acceso a la red frontend-backend,
+#  por lo que nunca puede recibir ni iniciar conexiones con el frontend.
+#  Únicamente puede responder peticiones del backend (red backend-models)
+#  y hacer llamadas salientes a la API de Gemini (internet).
+
+networks:
+  frontend-backend:
+    driver: bridge
+    internal: false   # el frontend necesita acceso a Supabase (internet)
+  backend-models:
+    driver: bridge
+    internal: false   # models necesita salida a la API de Gemini (internet)
+
+# ─── Servicios ────────────────────────────────────────────────────────────────
 
 services:
+
+  # ── Frontend (Next.js) ──────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        # Se deja vacío para que el cliente resuelva la URL del backend
+        # usando window.location.hostname en tiempo de ejecución del navegador.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    container_name: tsubaki-frontend
+    restart: unless-stopped
+    # puertos comentados ya que Caddy será el único punto de entrada
+    # ports:
+    #   - "3000:3000"
+    networks:
+      - frontend-backend     # puede hablar con backend y caddy
+    env_file:
+      - ./frontend/.env
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Proxy Inverso (Caddy) ───────────────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: tsubaki-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - frontend-backend
+    depends_on:
+      - frontend
+      - backend
+
+  # ── Backend (.NET 10 / ASP.NET Core) ────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tsubaki-backend
+    restart: unless-stopped
+    networks:
+      - frontend-backend     # acepta conexiones de caddy
+      - backend-models       # puede llamar al servicio models
+    env_file:
+      - ./backend/.env
+    environment:
+      # URL interna del servicio models dentro de la red backend-models
+      FASTAPI_BASE_URL: http://tsubaki-models:8000
+      # Orígenes CORS permitidos (ajusta el dominio/IP si usas un proxy)
+      FRONTEND_ORIGINS: "https://localhost,http://localhost:3000,http://tsubaki-frontend:3000"
+    depends_on:
+      models:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5217/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  # ── Models (FastAPI + Keras + Gemini) ───────────────────────────────────────
   models:
     build:
       context: ./models
       dockerfile: dockerfile
-    container_name: models-api
-    ports:
-      - "127.0.0.1:8000:8000"
-    volumes:
-      - ./models:/app
+    container_name: tsubaki-models
+    restart: unless-stopped
+    # No se expone al host; sólo accesible desde backend por la red interna.
+    # Puede hacer peticiones salientes a la API de Gemini gracias a
+    # internal: false en la red backend-models.
+    networks:
+      - backend-models       # único canal: responde al backend
     env_file:
       - ./models/.env
-    restart: unless-stopped
+    volumes:
+      - ./models/model:/app/model:ro   # montar el modelo como read-only
+
+volumes:
+  caddy_data:
+  caddy_config:

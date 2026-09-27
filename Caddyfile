@@ -1,0 +1,17 @@
+# Caddyfile
+# Por defecto usamos un certificado autofirmado para desarrollo local (tls internal).
+# Para producción con dominio real, cambia "localhost" por tu dominio y comenta "tls internal".
+
+localhost {
+    tls internal
+
+    # Proxy para el backend en /api/*
+    handle /api/* {
+        reverse_proxy tsubaki-backend:5217
+    }
+
+    # Proxy para el frontend en todo lo demás
+    handle {
+        reverse_proxy tsubaki-frontend:3000
+    }
+}
