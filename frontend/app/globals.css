@@ -61,7 +61,7 @@ body {
 .hero-gradient-card::after {
   content: "";
   position: absolute;
-  z-index: 0;
+  z-index: -1;
   border-radius: 9999px;
   pointer-events: none;
   filter: blur(32px);
@@ -79,8 +79,4 @@ body {
   width: 13rem;
   height: 13rem;
   background: rgba(255, 180, 130, 0.28);
-}
-.hero-gradient-card > * {
-  position: relative;
-  z-index: 1;
 }
