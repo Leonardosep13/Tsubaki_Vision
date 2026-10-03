@@ -6,11 +6,14 @@ function getApiUrl(): string {
     return configuredApiUrl;
   }
 
+  // En el navegador, si no hay URL configurada, usar rutas relativas (mismo origen, a través de Caddy/Reverse Proxy)
   if (typeof window !== "undefined") {
-    return `http://${window.location.hostname}:5217`;
+    return "";
   }
 
-  return "http://localhost:5217";
+  // En SSR dentro de Docker (donde window es undefined), apuntar al servicio del backend
+  // Usa "tsubaki-backend" que es el container_name del backend en docker-compose, o localhost si corre fuera de docker.
+  return process.env.NODE_ENV === "production" ? "http://tsubaki-backend:5217" : "http://localhost:5217";
 }
 
 type ApiFetchOptions = RequestInit & { timeoutMs?: number };

@@ -108,6 +108,7 @@ class KerasImageClassifier:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.model = None
+        self._genai_client = None
 
     @property
     def is_loaded(self) -> bool:
@@ -115,6 +116,16 @@ class KerasImageClassifier:
 
     def load(self) -> None:
         self.model = tf.keras.models.load_model(self.settings.model_path)
+
+    def _get_genai_client(self):
+        if self._genai_client is None:
+            api_key = load_api_key()
+            if not api_key:
+                raise RuntimeError(
+                    "No se encontró la clave de API para Gemini o Google"
+                )
+            self._genai_client = genai.Client(api_key=api_key)
+        return self._genai_client
 
     def _validate_filename(self, filename: str | None) -> None:
         if not filename:
@@ -206,14 +217,7 @@ class KerasImageClassifier:
         additionalInfo: str,
     ) -> dict[str, Any]:
 
-        api_key = load_api_key()
-
-        if not api_key:
-            raise RuntimeError(
-                "No se encontró la clave de API para Gemini o Google"
-            )
-
-        client = genai.Client(api_key=api_key)
+        client = self._get_genai_client()
 
         prompt = (
             "Eres un asistente médico de apoyo (no diagnóstico final). "
@@ -223,7 +227,7 @@ class KerasImageClassifier:
             "considerar la predicción y las probabilidades. "
 
             "Dependiendo de si estás de acuerdo o no con el clasificador, "
-            "darás una opinión final y recomendaciones al paciente. "
+            "darás una opinión final y recomendaciones al paciente. No menciones al clasificador directamente."
 
             "Responde en español. "
 

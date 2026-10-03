@@ -1,3 +1,5 @@
+# Overlay para habilitar GPU NVIDIA en el servicio models.
+# Usar con: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up
 services:
   models:
     deploy:

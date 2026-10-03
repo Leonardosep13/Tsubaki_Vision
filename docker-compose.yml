@@ -1,15 +1,160 @@
-name: modular
+name: tsubaki
+
+# Rotación de logs para que no crezcan indefinidamente en disco.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# ─── Redes ────────────────────────────────────────────────────────────────────
+#
+#  frontend-backend   → sólo frontend y backend
+#  backend-models     → sólo backend y models
+#
+#  El servicio "models" NO tiene acceso a la red frontend-backend,
+#  por lo que nunca puede recibir ni iniciar conexiones con el frontend.
+#  Únicamente puede responder peticiones del backend (red backend-models)
+#  y hacer llamadas salientes a la API de Gemini (internet).
+
+networks:
+  frontend-backend:
+    driver: bridge
+    internal: false   # el frontend necesita acceso a Supabase (internet)
+  backend-models:
+    driver: bridge
+    internal: false   # models necesita salida a la API de Gemini (internet)
+
+# ─── Servicios ────────────────────────────────────────────────────────────────
 
 services:
+
+  # ── Frontend (Next.js) ──────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        # Se deja vacío para que el cliente llame al backend
+        # usando rutas relativas (mismo origen, a través de Caddy).
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    container_name: tsubaki-frontend
+    restart: unless-stopped
+    # puertos comentados ya que Caddy será el único punto de entrada
+    # ports:
+    #   - "3000:3000"
+    networks:
+      - frontend-backend     # puede hablar con backend y caddy
+    env_file:
+      - ./frontend/.env
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ── Proxy Inverso (Caddy) ───────────────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    container_name: tsubaki-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      # Dominio público (Caddy emite el certificado Let's Encrypt automáticamente).
+      # Con "localhost" usa su CA interna.
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+      # En producción con dominio real usa 31536000 (HSTS de 1 año).
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-0}
+    networks:
+      - frontend-backend
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+    depends_on:
+      - frontend
+      - backend
+
+  # ── Backend (.NET 10 / ASP.NET Core) ────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tsubaki-backend
+    restart: unless-stopped
+    networks:
+      - frontend-backend     # acepta conexiones de caddy
+      - backend-models       # puede llamar al servicio models
+    env_file:
+      - ./backend/.env
+    environment:
+      # Nunca "Development" en producción: expondría Swagger y cargaría el .env de disco.
+      ASPNETCORE_ENVIRONMENT: Production
+      # URL interna del servicio models dentro de la red backend-models
+      FASTAPI_BASE_URL: http://tsubaki-models:8000
+      # API key compartida backend → models (header X-API-Key)
+      MODELS_API_KEY: ${MODELS_API_KEY:?Define MODELS_API_KEY en el .env de la raíz}
+      # Orígenes CORS permitidos (el navegador usa el dominio público de Caddy)
+      FRONTEND_ORIGINS: https://${SITE_DOMAIN:-localhost}
+      # Hosts aceptados; localhost y tsubaki-backend son necesarios para el healthcheck y el SSR del frontend.
+      AllowedHosts: ${SITE_DOMAIN:-localhost};localhost;tsubaki-backend
+      # Aplica las migraciones de EF Core al arrancar (una sola réplica del backend).
+      APPLY_MIGRATIONS: "true"
+    depends_on:
+      models:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5217/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+  # ── Models (FastAPI + Keras + Gemini) ───────────────────────────────────────
   models:
     build:
       context: ./models
       dockerfile: dockerfile
-    container_name: models-api
-    ports:
-      - "127.0.0.1:8000:8000"
-    volumes:
-      - ./models:/app
+    container_name: tsubaki-models
+    restart: unless-stopped
+    # No se expone al host; sólo accesible desde backend por la red interna.
+    # Puede hacer peticiones salientes a la API de Gemini gracias a
+    # internal: false en la red backend-models.
+    networks:
+      - backend-models       # único canal: responde al backend
     env_file:
       - ./models/.env
-    restart: unless-stopped
+    environment:
+      MODELS_API_KEY: ${MODELS_API_KEY:?Define MODELS_API_KEY en el .env de la raíz}
+    # El modelo (.keras, ignorado por git) se copia dentro de la imagen en el build:
+    # debe existir en ./models/model/ antes de ejecutar `docker compose build`.
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "2.0"
+
+volumes:
+  caddy_data:
+  caddy_config:

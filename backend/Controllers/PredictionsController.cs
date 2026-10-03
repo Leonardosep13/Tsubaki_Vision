@@ -4,6 +4,7 @@ using backend.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 
 namespace backend.Controllers
@@ -23,6 +24,7 @@ namespace backend.Controllers
 		}
 
 		[HttpPost("diagnosis")]
+		[EnableRateLimiting("diagnosis")]
 		[RequestSizeLimit(10 * 1024 * 1024)]
 		public async Task<IActionResult> GetDiagnosis([FromForm] PredictionRequestDto request, CancellationToken cancellationToken)
 		{
