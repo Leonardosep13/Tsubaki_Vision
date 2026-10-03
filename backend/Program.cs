@@ -2,13 +2,23 @@ using backend.Repository;
 using backend.Services;
 using backend.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 
+var isDevelopment = string.Equals(
+    Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+    "Development",
+    StringComparison.OrdinalIgnoreCase);
+
+// El archivo .env sólo se usa en desarrollo; en producción mandan las variables del entorno.
 var envPath = Path.Combine(Directory.GetCurrentDirectory(), ".env");
 
-if (File.Exists(envPath))
+if (isDevelopment && File.Exists(envPath))
 {
     foreach (var line in File.ReadAllLines(envPath))
     {
@@ -34,9 +44,15 @@ var dbUser = Environment.GetEnvironmentVariable("DB_USER") ?? "postgres";
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD") ?? "";
 var supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
 var supabaseServiceRoleKey = Environment.GetEnvironmentVariable("SUPABASE_SERVICE_ROLE_KEY");
-var frontendOrigins = (Environment.GetEnvironmentVariable("FRONTEND_ORIGINS")
-                       ?? "http://localhost:3000,http://192.168.100.241:3000")
+var frontendOriginsRaw = Environment.GetEnvironmentVariable("FRONTEND_ORIGINS")
+                         ?? (isDevelopment ? "http://localhost:3000" : string.Empty);
+var frontendOrigins = frontendOriginsRaw
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+if (frontendOrigins.Length == 0)
+{
+    throw new InvalidOperationException("FRONTEND_ORIGINS es obligatoria fuera de Development.");
+}
 var postgresConnection =
     $"Host={dbHost};Port={dbPort};Database={dbName};Username={dbUser};Password={dbPassword};SSL Mode=Require;Trust Server Certificate=true;";
 
@@ -90,7 +106,14 @@ builder.Services.AddSingleton(new SupabaseStorageOptions
     ServiceRoleKey = supabaseServiceRoleKey ?? string.Empty
 });
 builder.Services.AddHttpClient<ISupabaseStorageService, SupabaseStorageService>();
-builder.Services.AddHttpClient<IPredictionService, PredictionService>();
+var modelsApiKey = Environment.GetEnvironmentVariable("MODELS_API_KEY");
+builder.Services.AddHttpClient<IPredictionService, PredictionService>(client =>
+{
+    if (!string.IsNullOrWhiteSpace(modelsApiKey))
+    {
+        client.DefaultRequestHeaders.Add("X-API-Key", modelsApiKey);
+    }
+});
 
 builder.Services.AddSwaggerGen(options =>
 {
@@ -122,7 +145,55 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddHealthChecks();
 
+builder.Logging.AddJsonConsole();
+
+// Detrás de Caddy, la IP real del cliente llega en X-Forwarded-For.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+static string RateLimitKey(HttpContext context) =>
+    context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+    ?? context.User.FindFirstValue("sub")
+    ?? context.Connection.RemoteIpAddress?.ToString()
+    ?? "anonymous";
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/health")
+            ? RateLimitPartition.GetNoLimiter("health")
+            : RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // /diagnosis dispara inferencia ML y una llamada a Gemini: límite más estricto.
+    options.AddPolicy("diagnosis", context =>
+        RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+});
+
 var app = builder.Build();
+
+if (string.Equals(Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"), "true", StringComparison.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+}
+
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -133,6 +204,7 @@ if (app.Environment.IsDevelopment())
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapHealthChecks("/health");

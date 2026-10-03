@@ -82,12 +82,25 @@ flowchart LR
 
 ## Docker (solo Models)
 
-El servicio `models` cuenta con soporte Docker. El backend y el frontend se ejecutan de forma local.
+Todo el stack (frontend, backend, models y Caddy como reverse proxy con HTTPS) corre con Docker Compose.
 
 ### Requisitos
 - [Docker](https://docs.docker.com/get-docker/) con Compose v2
 
-### Levantar el servicio de modelos
+### Configuración previa
+
+1. Copia y completa los `.env` de cada servicio y el de la raíz:
+   `cp .env.example .env && cp backend/.env.example backend/.env && cp frontend/.env.example frontend/.env && cp models/.env.example models/.env`
+2. Define `MODELS_API_KEY` en el `.env` de la raíz (`openssl rand -base64 32`).
+3. Coloca el modelo `.keras` en `models/model/` (se copia a la imagen en el build).
+4. En producción: `SITE_DOMAIN=tudominio.com` y `HSTS_MAX_AGE=31536000`
+   (DNS apuntando al servidor, puertos 80/443 abiertos).
+
+El backend aplica las migraciones de EF Core al arrancar (`APPLY_MIGRATIONS=true`,
+pensado para una única réplica) y `ASPNETCORE_ENVIRONMENT` está fijado a `Production`
+en `docker-compose.yml`: nunca lo cambies a `Development` en un servidor.
+
+### Levantar el stack
 
 ```bash
 ./docker-up.sh up --build
@@ -114,7 +127,7 @@ para forzar GPU.
 ./docker-up.sh up -d --build          # Windows: .\docker-up.ps1 up -d --build
 
 # Ver logs
-docker compose logs -f models
+docker compose logs -f models   # o backend / frontend / caddy
 
 # Parar
 docker compose down
@@ -122,8 +135,8 @@ docker compose down
 
 ### URLs
 
-- Models API: http://localhost:8000
-- Models health: http://localhost:8000/health
+- App completa (Caddy): https://localhost (o `https://$SITE_DOMAIN`)
+- Backend y models no se exponen al host; sólo son accesibles a través de Caddy / la red interna.
 
 ---
 

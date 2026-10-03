@@ -118,6 +118,9 @@ namespace backend.Migrations
 
                     b.HasKey("UserProfileId");
 
+                    b.HasIndex("AuthUserId")
+                        .IsUnique();
+
                     b.ToTable("UserProfiles");
                 });
 

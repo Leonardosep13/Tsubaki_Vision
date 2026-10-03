@@ -1,16 +1,35 @@
-# Caddyfile
-# Por defecto usamos un certificado autofirmado para desarrollo local (tls internal).
-# Para producción con dominio real, cambia "localhost" por tu dominio y comenta "tls internal".
+# SITE_DOMAIN y HSTS_MAX_AGE se inyectan desde docker-compose.yml.
+# localhost → certificado de la CA interna de Caddy; dominio real → Let's Encrypt automático
+# (requiere DNS apuntando al servidor y puertos 80/443 abiertos).
 
-localhost {
-    tls internal
+{$SITE_DOMAIN:localhost} {
+    encode zstd gzip
 
-    # Proxy para el backend en /api/*
-    handle /api/* {
-        reverse_proxy tsubaki-backend:5217
+    header {
+        Strict-Transport-Security "max-age={$HSTS_MAX_AGE:0}; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        # La app usa la cámara para tomar fotos de la piel.
+        Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+        Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        -Server
     }
 
-    # Proxy para el frontend en todo lo demás
+    # Backend en /api/* (límite de subida acorde al backend: 10 MB + overhead multipart)
+    handle /api/* {
+        request_body {
+            max_size 12MB
+        }
+        reverse_proxy tsubaki-backend:5217 {
+            # El diagnóstico llama a Gemini y puede tardar
+            transport http {
+                response_header_timeout 90s
+            }
+        }
+    }
+
+    # Frontend en todo lo demás
     handle {
         reverse_proxy tsubaki-frontend:3000
     }

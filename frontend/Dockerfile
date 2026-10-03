@@ -24,7 +24,7 @@ COPY . .
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 # NEXT_PUBLIC_API_URL se deja vacía intencionalmente:
-# el cliente la resuelve a window.location.hostname:5217 en runtime.
+# el cliente usa rutas relativas (mismo origen) a través de Caddy.
 ARG NEXT_PUBLIC_API_URL=""
 
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \

@@ -1,8 +1,12 @@
+import hmac
+import logging
 import os
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import Form
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 
 from app.config import Settings
 from app.services.classifier import KerasImageClassifier
@@ -11,16 +15,36 @@ from app.services.classifier import KerasImageClassifier
 settings = Settings.from_env()
 classifier = KerasImageClassifier(settings)
 
-app = FastAPI(title=settings.api_title, version=settings.api_version)
+logger = logging.getLogger("uvicorn.error")
+
+# Clave compartida con el backend. Si no se define, la autenticación queda desactivada (sólo desarrollo).
+API_KEY = os.getenv("MODELS_API_KEY", "")
+PUBLIC_PATHS = {"/health"}
 
 
-@app.on_event("startup")
-async def load_model():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if not API_KEY:
+        logger.warning("MODELS_API_KEY no definida: el servicio acepta peticiones sin autenticar.")
     try:
         classifier.load()
-        print("Modelo cargado exitosamente")
+        logger.info("Modelo cargado exitosamente")
     except Exception as exc:
-        print(f"Error al cargar el modelo: {exc}")
+        logger.error("Error al cargar el modelo: %s", exc)
+    yield
+
+
+app = FastAPI(title=settings.api_title, version=settings.api_version, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    if API_KEY and request.url.path not in PUBLIC_PATHS:
+        provided = request.headers.get("X-API-Key", "")
+        if not hmac.compare_digest(provided.encode(), API_KEY.encode()):
+            return JSONResponse(status_code=401, content={"detail": "API key inválida"})
+    return await call_next(request)
+
 
 @app.get("/")
 async def root():
@@ -33,11 +57,11 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {
-        "status": "ok",
+    body = {
+        "status": "ok" if classifier.is_loaded else "unavailable",
         "model_loaded": classifier.is_loaded,
-        "model_path": settings.model_path,
     }
+    return JSONResponse(status_code=200 if classifier.is_loaded else 503, content=body)
 
 
 @app.post("/predict")
