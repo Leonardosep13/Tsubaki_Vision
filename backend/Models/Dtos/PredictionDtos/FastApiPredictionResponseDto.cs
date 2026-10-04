@@ -6,5 +6,11 @@ namespace backend.Models.Dtos.PredictionDtos
     {
         [JsonPropertyName("opinion")]
         public PredictionDiagnosisDto Opinion { get; set; } = new();
+
+        [JsonPropertyName("predictedClass")]
+        public string? PredictedClass { get; set; }
+
+        [JsonPropertyName("confidence")]
+        public decimal? Confidence { get; set; }
     }
 }

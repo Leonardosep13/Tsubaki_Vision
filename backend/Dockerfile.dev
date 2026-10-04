@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+# Imagen de desarrollo (dotnet watch / hot reload). El código se monta por volumen desde docker-compose.dev.yml.
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends wget curl && rm -rf /var/lib/apt/lists/*
+
+COPY backend.csproj ./
+RUN dotnet restore backend.csproj
+
+EXPOSE 5217
+
+CMD ["dotnet", "watch", "run", "--non-interactive", "--no-launch-profile"]

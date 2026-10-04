@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import type { PredictionHistoryItem } from "../api/predictions";
 import { useSession } from "../context/session-context";
+import { formatSkinDisease } from "../../lib/skin-disease";
 import { generatePredictionPdf } from "../lib/prediction-pdf";
 import {
   getRiskLevel,
@@ -16,6 +17,7 @@ import {
 type PredictionHistoryListProps = {
   items: PredictionHistoryItem[];
   onDelete: (predictionId: number) => Promise<void>;
+  onReview: (predictionId: number, isCorrect: boolean | null) => Promise<void>;
 };
 
 function formatDate(value: string): string {
@@ -35,7 +37,7 @@ function riskColor(percent: number): string {
 async function confirmDelete(item: PredictionHistoryItem): Promise<boolean> {
   const result = await Swal.fire({
     title: "¿Eliminar este análisis?",
-    text: `Se eliminará el análisis de "${item.skinDisease}". Esta acción no se puede deshacer.`,
+    text: `Se eliminará el análisis de "${formatSkinDisease(item.skinDisease)}". Esta acción no se puede deshacer.`,
     icon: "warning",
     showCancelButton: true,
     confirmButtonText: "Eliminar",
@@ -55,16 +57,43 @@ async function reportDeleteError(err: unknown) {
   });
 }
 
+function ReviewBadge({ isCorrect }: { isCorrect: boolean | null }) {
+  const style =
+    isCorrect === null
+      ? "bg-zinc-100 text-zinc-500"
+      : isCorrect
+        ? "bg-emerald-50 text-emerald-700"
+        : "bg-red-50 text-red-600";
+  const label =
+    isCorrect === null
+      ? "Sin revisión"
+      : isCorrect
+        ? "Confirmada por profesional"
+        : "Refutada por profesional";
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${style}`}>
+      {label}
+    </span>
+  );
+}
+
+const REVIEW_OPTIONS: { value: boolean; label: string; active: string }[] = [
+  { value: true, label: "Fue correcta", active: "border-emerald-500 bg-emerald-50 text-emerald-700" },
+  { value: false, label: "Fue incorrecta", active: "border-red-500 bg-red-50 text-red-600" },
+];
+
 type PredictionDetailModalProps = {
   item: PredictionHistoryItem;
   onClose: () => void;
   onDelete: (predictionId: number) => Promise<void>;
+  onReview: (predictionId: number, isCorrect: boolean | null) => Promise<void>;
 };
 
-function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModalProps) {
+function PredictionDetailModal({ item, onClose, onDelete, onReview }: PredictionDetailModalProps) {
   const { user } = useSession();
   const [isDeleting, setIsDeleting] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isSavingReview, setIsSavingReview] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -84,6 +113,22 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
       await reportDeleteError(err);
     } finally {
       setIsDeleting(false);
+    }
+  }
+
+  async function handleReview(isCorrect: boolean | null) {
+    setIsSavingReview(true);
+    try {
+      await onReview(item.predictionId, isCorrect);
+    } catch (err) {
+      await Swal.fire({
+        icon: "error",
+        title: "No se pudo guardar la revisión",
+        text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
+        confirmButtonColor: "#E36B52",
+      });
+    } finally {
+      setIsSavingReview(false);
     }
   }
 
@@ -112,7 +157,7 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Detalle del análisis: ${item.skinDisease}`}
+      aria-label={`Detalle del análisis: ${formatSkinDisease(item.skinDisease)}`}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/50 p-4"
     >
@@ -124,7 +169,7 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
           {item.imageUrl ? (
             <Image
               src={item.imageUrl}
-              alt={`Imagen analizada: ${item.skinDisease}`}
+              alt={`Imagen analizada: ${formatSkinDisease(item.skinDisease)}`}
               fill
               unoptimized
               className="object-cover"
@@ -147,7 +192,7 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
         <div className="p-5 sm:p-6">
           <div className="flex items-start justify-between gap-2">
             <p className="text-xl font-semibold capitalize text-zinc-900">
-              {item.skinDisease}
+              {formatSkinDisease(item.skinDisease)}
             </p>
             <span className="shrink-0 text-xs text-zinc-500">
               {formatDate(item.createdAt)}
@@ -208,6 +253,45 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
             </div>
           </dl>
 
+          <div className="mt-4 rounded-2xl bg-[#FFF9F9] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#A24D4D]">Revisión profesional</p>
+              <ReviewBadge isCorrect={item.isCorrect} />
+            </div>
+            <p className="mt-2 text-sm text-zinc-600">
+              Si ya acudiste con un profesional, indica si la predicción fue correcta según su opinión.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {REVIEW_OPTIONS.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={item.isCorrect === option.value}
+                  disabled={isSavingReview}
+                  onClick={() => handleReview(option.value)}
+                  className={[
+                    "rounded-full border px-3 py-2 text-sm font-medium transition disabled:opacity-60",
+                    item.isCorrect === option.value
+                      ? option.active
+                      : "border-[#EED1D1] bg-white text-zinc-700 hover:border-[#E7B1B1]",
+                  ].join(" ")}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {item.isCorrect !== null && (
+              <button
+                type="button"
+                disabled={isSavingReview}
+                onClick={() => handleReview(null)}
+                className="mt-2 text-xs font-medium text-zinc-500 underline transition hover:text-zinc-700 disabled:opacity-60"
+              >
+                Quitar revisión
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={handleDownloadPdf}
@@ -231,8 +315,10 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
   );
 }
 
-export function PredictionHistoryList({ items, onDelete }: PredictionHistoryListProps) {
-  const [selectedItem, setSelectedItem] = useState<PredictionHistoryItem | null>(null);
+export function PredictionHistoryList({ items, onDelete, onReview }: PredictionHistoryListProps) {
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Se deriva de `items` para que el modal refleje los cambios de revisión.
+  const selectedItem = items.find((item) => item.predictionId === selectedId) ?? null;
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   async function handleCardDelete(item: PredictionHistoryItem) {
@@ -272,7 +358,7 @@ export function PredictionHistoryList({ items, onDelete }: PredictionHistoryList
               {item.imageUrl ? (
                 <Image
                   src={item.imageUrl}
-                  alt={`Imagen analizada: ${item.skinDisease}`}
+                  alt={`Imagen analizada: ${formatSkinDisease(item.skinDisease)}`}
                   fill
                   unoptimized
                   className="object-cover"
@@ -287,7 +373,7 @@ export function PredictionHistoryList({ items, onDelete }: PredictionHistoryList
             <div className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-base font-semibold capitalize text-zinc-900">
-                  {item.skinDisease}
+                  {formatSkinDisease(item.skinDisease)}
                 </p>
                 <span className="shrink-0 text-xs text-zinc-500">
                   {formatDate(item.createdAt)}
@@ -312,6 +398,10 @@ export function PredictionHistoryList({ items, onDelete }: PredictionHistoryList
                 </p>
               </div>
 
+              <div className="mt-3">
+                <ReviewBadge isCorrect={item.isCorrect} />
+              </div>
+
               <p className="mt-3 line-clamp-3 text-sm leading-6 text-zinc-600">
                 {item.aiFeedback}
               </p>
@@ -332,7 +422,7 @@ export function PredictionHistoryList({ items, onDelete }: PredictionHistoryList
 
               <button
                 type="button"
-                onClick={() => setSelectedItem(item)}
+                onClick={() => setSelectedId(item.predictionId)}
                 className="mt-4 w-full rounded-full bg-[#FBE1E1] px-4 py-2 text-sm font-medium text-[#A24D4D] transition hover:bg-[#F1C7C7]"
               >
                 Ver detalle
@@ -353,8 +443,9 @@ export function PredictionHistoryList({ items, onDelete }: PredictionHistoryList
       {selectedItem && (
         <PredictionDetailModal
           item={selectedItem}
-          onClose={() => setSelectedItem(null)}
+          onClose={() => setSelectedId(null)}
           onDelete={onDelete}
+          onReview={onReview}
         />
       )}
     </>

@@ -98,6 +98,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddSingleton<IMexicoLocationService, MexicoLocationService>();
+builder.Services.AddSingleton<IDiagnosisCache, DiagnosisCache>();
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<IPredictionRepository, PredictionRepository>();

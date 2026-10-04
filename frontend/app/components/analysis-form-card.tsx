@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSession } from "../context/session-context";
 import { CustomSelect } from "./custom-select";
 import { LocationSelect } from "./location-select";
+import { SymptomsSelect } from "./symptoms-select";
 
 type AnalysisFormCardProps = {
   previewUrl: string | null;
@@ -329,21 +330,7 @@ export function AnalysisFormCard({
 
           <AnalysisLocationSelect />
 
-          <div>
-            <label
-              htmlFor="symptoms"
-              className="mb-2 block text-sm font-medium text-zinc-700"
-            >
-              Síntomas observados
-            </label>
-            <input
-              id="symptoms"
-              name="symptoms"
-              type="text"
-              className="w-full rounded-xl border border-[#EED1D1] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-[#E36B52] focus:ring-3 focus:ring-[#E36B52]/15"
-              placeholder="Ej. irritación, cambio de color, picazón"
-            />
-          </div>
+          <SymptomsSelect />
 
           <div>
             <label

@@ -10,6 +10,14 @@ Set-Location -Path $PSScriptRoot
 
 $composeFiles = @("-f", "docker-compose.yml")
 
+# --dev: monta el codigo por volumen con hot reload (docker-compose.dev.yml).
+$composeArgs = $args
+if ($args.Count -gt 0 -and $args[0] -eq "--dev") {
+    $composeFiles += @("-f", "docker-compose.dev.yml")
+    $composeArgs = $args[1..($args.Count - 1)]
+    Write-Host "Modo desarrollo: usando docker-compose.dev.yml"
+}
+
 $hasNvidiaSmi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 $gpuAvailable = $false
 if ($hasNvidiaSmi) {
@@ -29,5 +37,5 @@ if ($gpuAvailable) {
     Write-Host "No se detecto GPU NVIDIA. Corriendo en CPU."
 }
 
-docker compose @composeFiles @args
+docker compose @composeFiles @composeArgs
 exit $LASTEXITCODE

@@ -120,6 +120,18 @@ También puedes usar `docker compose up --build` directamente para forzar CPU, o
 `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build`
 para forzar GPU.
 
+### Modo desarrollo (hot reload)
+
+`docker-compose.dev.yml` monta el código por volumen para que los cambios se reflejen sin reconstruir:
+frontend con `next dev`, backend con `dotnet watch` y models con `uvicorn --reload`.
+
+```bash
+./docker-up.sh --dev up --build       # Windows: .\docker-up.ps1 --dev up --build
+```
+
+Sólo hace falta `--build` al cambiar dependencias (`package.json`, `.csproj`, `requirements.txt`);
+en el frontend recrea además los volúmenes con `docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v`.
+
 ### Comandos útiles
 
 ```bash

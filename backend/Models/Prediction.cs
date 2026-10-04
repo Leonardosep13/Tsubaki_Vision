@@ -14,12 +14,18 @@ namespace backend.Models
         [Column(TypeName = "decimal(5, 4)")]
         [Range(0.0, 1.0, ErrorMessage = "El valor debe estar estrictamente entre 0 y 1.")]
         public required decimal PercentDangerLevel { get; set; }
+        // Salida de la CNN; null en registros anteriores a que se guardara.
+        public string? PredictedClass { get; set; }
+        [Column(TypeName = "decimal(5, 4)")]
+        public decimal? Confidence { get; set; }
         public required string Zone { get; set; } = string.Empty;
         public required string State { get; set; } = string.Empty;
         public required string City { get; set; } = string.Empty;
         public required string Symptoms { get; set; } = string.Empty;
         public required string AdditionalInfo { get; set; } = string.Empty;
         public required int Age { get; set; }
+        // null = aun sin revision profesional; true/false = opinion del profesional.
+        public bool? IsCorrect { get; set; }
         public required DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public required DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
         public required int UserProfileId { get; set; }

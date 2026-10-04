@@ -97,6 +97,18 @@ export function HistoryPage() {
     setItems((current) => current.filter((item) => item.predictionId !== predictionId));
   }
 
+  async function handleReviewPrediction(predictionId: number, isCorrect: boolean | null) {
+    const res = await predictionsApi.updateReview(predictionId, isCorrect);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
+      throw new Error(msg);
+    }
+    setItems((current) =>
+      current.map((item) => (item.predictionId === predictionId ? { ...item, isCorrect } : item)),
+    );
+  }
+
   async function handleLogout() {
     await logout();
     router.replace("/auth");
@@ -180,7 +192,11 @@ export function HistoryPage() {
             {errorMessage}
           </div>
         ) : (
-          <PredictionHistoryList items={items} onDelete={handleDeletePrediction} />
+          <PredictionHistoryList
+            items={items}
+            onDelete={handleDeletePrediction}
+            onReview={handleReviewPrediction}
+          />
         )}
       </section>
     </UserLayout>

@@ -6,10 +6,12 @@ import Swal from "sweetalert2";
 import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
+import { SYMPTOMS_SEPARATOR } from "../../lib/symptoms";
 import { AnalysisFormCard } from "../components/analysis-form-card";
 import { ImageCropModal } from "../components/image-crop-modal";
 import { isValidMexicoLocation } from "../../lib/mexico-locations";
 import { predictionsApi, type DiagnosisResult } from "../api/predictions";
+import { formatSkinDisease } from "../../lib/skin-disease";
 import { getRiskLevel, RISK_LEVEL_HEX, RISK_LEVEL_LABEL } from "../../lib/risk-level";
 
 export function DashboardPage() {
@@ -91,7 +93,7 @@ export function DashboardPage() {
       html: `
         <div style="text-align:left">
           <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Enfermedad detectada</p>
-          <p style="margin:0 0 12px;font-size:18px;font-weight:600;text-transform:capitalize;">${result.skinDisease}</p>
+          <p style="margin:0 0 12px;font-size:18px;font-weight:600;text-transform:capitalize;">${formatSkinDisease(result.skinDisease)}</p>
           <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Nivel de riesgo</p>
           <p style="margin:0 0 12px;font-size:18px;font-weight:600;">${riskPercent}% · <span style="color:${riskHex}">${riskLabel}</span></p>
           <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Feedback del modelo</p>
@@ -118,7 +120,7 @@ export function DashboardPage() {
         age: context.age,
         state: context.state,
         city: context.city,
-        ...result,
+        diagnosisId: result.diagnosisId,
       });
 
       if (!saveRes.ok) {
@@ -167,7 +169,7 @@ export function DashboardPage() {
 
     const data = new FormData(formEl);
     const zone = (data.get("skinZone") as string) ?? "";
-    const symptoms = (data.get("symptoms") as string) ?? "";
+    const symptoms = (data.getAll("symptoms") as string[]).join(SYMPTOMS_SEPARATOR);
     const additionalInfo = (data.get("notes") as string) ?? "";
     const state = (data.get("state") as string) ?? "";
     const city = (data.get("city") as string) ?? "";

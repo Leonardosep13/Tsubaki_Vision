@@ -45,6 +45,9 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("Confidence")
+                        .HasColumnType("decimal(5, 4)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -52,8 +55,14 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool?>("IsCorrect")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("PercentDangerLevel")
                         .HasColumnType("decimal(5, 4)");
+
+                    b.Property<string>("PredictedClass")
+                        .HasColumnType("text");
 
                     b.Property<string>("SkinDisease")
                         .IsRequired()

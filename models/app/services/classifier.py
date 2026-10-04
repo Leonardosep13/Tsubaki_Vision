@@ -2,6 +2,7 @@ from __future__ import annotations
 import json
 import os
 import io
+import unicodedata
 from typing import Any
 from google import genai
 from google.genai import types
@@ -63,7 +64,34 @@ def _parse_percent_danger_level(raw_value: Any) -> float:
     return round(value, 4)
 
 
-def _normalize_opinion(raw: dict[str, Any], fallback_skin_disease: str = "") -> dict[str, Any]:
+OUT_OF_SCOPE_LABEL = "FueraDeAlcance"
+
+
+def _canonical_label(value: str) -> str:
+    """Minúsculas, sin acentos ni separadores, para comparar nombres de clase."""
+    decomposed = unicodedata.normalize("NFD", value)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return "".join(ch for ch in stripped.lower() if ch.isalnum())
+
+
+def _canonical_skin_disease(value: Any, allowed_classes: list[str]) -> str:
+    """Devuelve el nombre exacto de una clase conocida o FueraDeAlcance.
+
+    La opinión de Gemini es texto libre; para que los datos sean agrupables se
+    restringe al conjunto cerrado de clases del clasificador.
+    """
+    candidate = _canonical_label(str(value)) if value else ""
+    for class_name in allowed_classes:
+        if candidate == _canonical_label(class_name):
+            return class_name
+    return OUT_OF_SCOPE_LABEL
+
+
+def _normalize_opinion(
+    raw: dict[str, Any],
+    allowed_classes: list[str],
+    fallback_skin_disease: str = "",
+) -> dict[str, Any]:
     """Garantiza que el dict de opinion tenga exactamente las claves y tipos
     que espera el backend .NET: SkinDisease (str), AiFeedback (str),
     PercentDangerLevel (float entre 0 y 1).
@@ -75,7 +103,7 @@ def _normalize_opinion(raw: dict[str, Any], fallback_skin_disease: str = "") -> 
     percent_danger_level = lower_keyed.get("percentdangerlevel")
 
     return {
-        "SkinDisease": str(skin_disease).strip() if skin_disease else fallback_skin_disease,
+        "SkinDisease": _canonical_skin_disease(skin_disease or fallback_skin_disease, allowed_classes),
         "AiFeedback": str(ai_feedback).strip() if ai_feedback else "",
         "PercentDangerLevel": _parse_percent_danger_level(percent_danger_level),
     }
@@ -203,7 +231,11 @@ class KerasImageClassifier:
             additionalInfo=additionalInfo
         )
 
-        return {"opinion": opinion}
+        return {
+            "opinion": opinion,
+            "predictedClass": predicted_class,
+            "confidence": confidence,
+        }
 
     def feedback_by_gemini(
         self,
@@ -249,9 +281,21 @@ class KerasImageClassifier:
             "No inventes información ni hagas recomendaciones que no estén "
             "respaldadas por fuentes confiables. "
 
+            "Las unicas clases que se podran clasificar son: "
+            "Acne, "
+            "CarcinomasEpidermicos, "
+            "Lunar, "
+            "Melanoma, "
+            "Sarna. "
+            "Si la condición del paciente pudiera ser diferente a las clases mencionadas omite la clasificación, di que esta fuera de tu alcance y enfócate en dar recomendaciones generales."
+            "A veces el modelo CNN puede predecir una imagen totalmente fuera de contexto. Si esto ocurre, omite la clasificación y enfócate en dar recomendaciones generales."
+
             "Responde únicamente con un objeto JSON válido que contenga "
             "los siguientes campos: SkinDisease, AiFeedback y "
             "PercentDangerLevel. "
+            "SkinDisease debe ser exactamente uno de estos valores: "
+            f"{', '.join(self.settings.class_names)} o {OUT_OF_SCOPE_LABEL} "
+            "(este último cuando omitas la clasificación). "
 
             "No utilices bloques Markdown. "
             "No incluyas ```json ni ```.\n\n"
@@ -293,4 +337,8 @@ class KerasImageClassifier:
                 f"Gemini devolvió un JSON inválido: {response.text}"
             ) from exc
 
-        return _normalize_opinion(raw_opinion, fallback_skin_disease=predicted_class)
+        return _normalize_opinion(
+            raw_opinion,
+            allowed_classes=self.settings.class_names,
+            fallback_skin_disease=predicted_class,
+        )

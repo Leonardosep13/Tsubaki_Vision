@@ -1,6 +1,8 @@
 import { apiFetch } from "./client";
 
 export type DiagnosisResult = {
+  /** Se envía de vuelta al guardar: el servidor conserva el resultado de la IA. */
+  diagnosisId: string;
   skinDisease: string;
   aiFeedback: string;
   percentDangerLevel: number;
@@ -16,7 +18,7 @@ export type DiagnosisRequest = {
   city: string;
 };
 
-export type SavePredictionRequest = DiagnosisRequest & DiagnosisResult;
+export type SavePredictionRequest = DiagnosisRequest & { diagnosisId: string };
 
 export type PredictionHistoryItem = {
   predictionId: number;
@@ -30,6 +32,8 @@ export type PredictionHistoryItem = {
   age: number;
   state: string;
   city: string;
+  /** null = aún sin revisión profesional. */
+  isCorrect: boolean | null;
   createdAt: string;
 };
 
@@ -75,9 +79,7 @@ export const predictionsApi = {
     form.append("age", String(req.age));
     form.append("state", req.state);
     form.append("city", req.city);
-    form.append("skinDisease", req.skinDisease);
-    form.append("aiFeedback", req.aiFeedback);
-    form.append("percentDangerLevel", String(req.percentDangerLevel));
+    form.append("diagnosisId", req.diagnosisId);
 
     return apiFetch("/api/predictions", {
       method: "POST",
@@ -98,6 +100,13 @@ export const predictionsApi = {
     const query = params.toString();
     return apiFetch(`/api/predictions${query ? `?${query}` : ""}`);
   },
+
+  /** Registra la opinión de un profesional (null = volver a "sin revisar"). */
+  updateReview: (predictionId: number, isCorrect: boolean | null): Promise<Response> =>
+    apiFetch(`/api/predictions/${predictionId}/review`, {
+      method: "PATCH",
+      body: JSON.stringify({ isCorrect }),
+    }),
 
   /** Elimina una predicción del historial. */
   delete: (predictionId: number): Promise<Response> =>

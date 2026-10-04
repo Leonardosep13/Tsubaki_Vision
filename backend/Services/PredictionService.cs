@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Net.Http.Json;
 using AutoMapper;
 using backend.Models;
@@ -14,13 +15,15 @@ namespace backend.Services
 		private readonly IPredictionRepository _predictionRepository;
 		private readonly ISupabaseStorageService _storageService;
 		private readonly IMapper _mapper;
+		private readonly IDiagnosisCache _diagnosisCache;
 
 		public PredictionService(
 			HttpClient httpClient,
 			IConfiguration configuration,
 			IPredictionRepository predictionRepository,
 			ISupabaseStorageService storageService,
-			IMapper mapper)
+			IMapper mapper,
+			IDiagnosisCache diagnosisCache)
 		{
 			_httpClient = httpClient;
 			_fastApiBaseUrl = configuration["FastApi:BaseUrl"]
@@ -29,10 +32,13 @@ namespace backend.Services
 			_predictionRepository = predictionRepository;
 			_storageService = storageService;
 			_mapper = mapper;
+			_diagnosisCache = diagnosisCache;
 		}
 
-		public async Task<PredictionDiagnosisDto> GetDiagnosisAsync(int userProfileId, PredictionRequestDto request, CancellationToken cancellationToken = default)
+		public async Task<PredictionDiagnosisResultDto> GetDiagnosisAsync(int userProfileId, PredictionRequestDto request, CancellationToken cancellationToken = default)
 		{
+			string imageHash = await ComputeImageHashAsync(request.File!, cancellationToken);
+
 			using MultipartFormDataContent form = new();
 
 			using StreamContent fileContent = new(request.File!.OpenReadStream());
@@ -62,20 +68,52 @@ namespace backend.Services
 				throw new InvalidOperationException("La respuesta de FastAPI no se pudo deserializar.");
 			}
 
-			return fastApiResponse.Opinion;
+			PredictionDiagnosisDto opinion = fastApiResponse.Opinion;
+			Guid diagnosisId = _diagnosisCache.Store(new StoredDiagnosis(
+				userProfileId,
+				imageHash,
+				opinion.SkinDisease,
+				opinion.AiFeedback,
+				opinion.PercentDangerLevel,
+				fastApiResponse.PredictedClass,
+				fastApiResponse.Confidence));
+
+			return new PredictionDiagnosisResultDto
+			{
+				DiagnosisId = diagnosisId,
+				SkinDisease = opinion.SkinDisease,
+				AiFeedback = opinion.AiFeedback,
+				PercentDangerLevel = opinion.PercentDangerLevel
+			};
+		}
+
+		private static async Task<string> ComputeImageHashAsync(IFormFile file, CancellationToken cancellationToken)
+		{
+			await using Stream stream = file.OpenReadStream();
+			return Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
 		}
 
 		public async Task<PredictionHistoryItemDto> SavePredictionAsync(int userProfileId, SavePredictionRequestDto request, CancellationToken cancellationToken = default)
 		{
+			StoredDiagnosis diagnosis = _diagnosisCache.Get(userProfileId, request.DiagnosisId)
+				?? throw new DiagnosisNotFoundException("El diagnostico expiro o no existe. Vuelve a analizar la imagen.");
+
+			if (await ComputeImageHashAsync(request.File!, cancellationToken) != diagnosis.ImageSha256)
+			{
+				throw new DiagnosisNotFoundException("La imagen no corresponde al diagnostico. Vuelve a analizar la imagen.");
+			}
+
 			string objectPath = await _storageService.UploadPredictionImageAsync(userProfileId, request.File!);
 
 			Prediction prediction = new()
 			{
 				PredictionId = 0,
-				SkinDisease = request.SkinDisease,
+				SkinDisease = diagnosis.SkinDisease,
 				ImageUrl = objectPath,
-				AiFeedback = request.AiFeedback,
-				PercentDangerLevel = request.PercentDangerLevel,
+				AiFeedback = diagnosis.AiFeedback,
+				PercentDangerLevel = diagnosis.PercentDangerLevel,
+				PredictedClass = diagnosis.PredictedClass,
+				Confidence = diagnosis.Confidence,
 				Zone = request.Zone ?? string.Empty,
 				State = request.State ?? string.Empty,
 				City = request.City ?? string.Empty,
@@ -89,6 +127,7 @@ namespace backend.Services
 			};
 
 			await _predictionRepository.CreateAsync(prediction);
+			_diagnosisCache.Remove(request.DiagnosisId);
 
 			PredictionHistoryItemDto historyItem = _mapper.Map<PredictionHistoryItemDto>(prediction);
 			historyItem.ImageUrl = await _storageService.GetPredictionImageSignedUrlAsync(objectPath) ?? string.Empty;
@@ -111,6 +150,23 @@ namespace backend.Services
 			}
 
 			return history;
+		}
+
+		public async Task UpdateReviewAsync(int userProfileId, int predictionId, bool? isCorrect, CancellationToken cancellationToken = default)
+		{
+			Prediction? prediction = await _predictionRepository.GetByIdAsync(predictionId);
+			if (prediction is null)
+			{
+				throw new KeyNotFoundException("La prediccion no existe.");
+			}
+
+			if (prediction.UserProfileId != userProfileId)
+			{
+				throw new UnauthorizedAccessException("No tienes permiso para modificar esta prediccion.");
+			}
+
+			prediction.IsCorrect = isCorrect;
+			await _predictionRepository.UpdateAsync(prediction);
 		}
 
 		public async Task DeletePredictionAsync(int userProfileId, int predictionId, CancellationToken cancellationToken = default)

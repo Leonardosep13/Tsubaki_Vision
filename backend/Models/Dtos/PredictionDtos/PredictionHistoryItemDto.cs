@@ -13,6 +13,7 @@ namespace backend.Models.Dtos.PredictionDtos
         public string City { get; set; } = string.Empty;
         public string AdditionalInfo { get; set; } = string.Empty;
         public int Age { get; set; }
+        public bool? IsCorrect { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 }

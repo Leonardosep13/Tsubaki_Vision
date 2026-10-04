@@ -103,15 +103,24 @@ Respuesta:
 ### POST /predict
 Clasifica una imagen dermatolágica.
 
-**Parámetros:**
-- `file`: Archivo de imagen (JPG, PNG, etc.)
+**Parámetros (multipart):** `file` (JPG, PNG, etc.), `zone`, `age`, `symptoms`, `additionalInfo`.
 
 **Respuesta:**
 ```json
 {
-  "opinion": "El modelo sugiere Melanoma con confianza alta. Aunque las probabilidades apoyan esta clase, este resultado no reemplaza la evaluacion medica profesional. Se recomienda consulta dermatologica para confirmacion y plan de manejo."
+  "opinion": {
+    "SkinDisease": "Melanoma",
+    "AiFeedback": "Texto con la opinión y recomendaciones...",
+    "PercentDangerLevel": 0.82
+  },
+  "predictedClass": "Melanoma",
+  "confidence": 0.9132
 }
 ```
+
+- `opinion.SkinDisease` es siempre una de las clases del clasificador o `FueraDeAlcance`
+  (cuando Gemini omite la clasificación).
+- `predictedClass` y `confidence` son la salida de la CNN, independiente de la opinión de Gemini.
 
 Nota: para generar la opinion con Gemini necesitas configurar `GEMINI_API_KEY` o `GOOGLE_API_KEY`.
 

@@ -1,0 +1,71 @@
+# Overlay de desarrollo: monta el código fuente por volumen para ver los cambios al instante.
+# Uso: ./docker-up.sh --dev up --build
+#  o:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+#  frontend → `next dev` (HMR)
+#  backend  → `dotnet watch` (hot reload / reinicio automático)
+#  models   → `uvicorn --reload`
+#
+# Si cambias dependencias (package.json, .csproj, requirements.txt) reconstruye con --build
+# y, para el frontend, recrea los volúmenes: `docker compose ... down -v`.
+# Los file watchers usan polling para funcionar también con Docker Desktop (Windows/macOS).
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    image: tsubaki-frontend-dev
+    environment:
+      NODE_ENV: development
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      # Evita que el node_modules / .next del host (otro SO) pisen los del contenedor.
+      - frontend_node_modules:/app/node_modules
+      - frontend_next:/app/.next
+    # `next dev` y `dotnet watch` necesitan más recursos que los servidores de producción.
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "1.0"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    image: tsubaki-backend-dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5217
+      DOTNET_USE_POLLING_FILE_WATCHER: "true"
+      DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: "1"
+    volumes:
+      - ./backend:/app
+      - backend_bin:/app/bin
+      - backend_obj:/app/obj
+      - backend_nuget:/root/.nuget/packages
+    healthcheck:
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "2.0"
+
+  models:
+    image: tsubaki-models-dev
+    entrypoint: ["bash", "./docker-entrypoint.sh"]
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-exclude", "model/*"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./models:/app
+
+volumes:
+  frontend_node_modules:
+  frontend_next:
+  backend_bin:
+  backend_obj:
+  backend_nuget:

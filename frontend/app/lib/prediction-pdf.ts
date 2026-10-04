@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import type { PredictionHistoryItem } from "../api/predictions";
+import { formatSkinDisease } from "../../lib/skin-disease";
 import { getRiskLevel, RISK_LEVEL_HEX, RISK_LEVEL_LABEL } from "../../lib/risk-level";
 import tsubakiLogo from "../tsubaki-logo.png";
 
@@ -156,7 +157,7 @@ export async function generatePredictionPdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17);
   doc.setTextColor(...hexToRgb(INK));
-  const diseaseLines = doc.splitTextToSize(capitalize(item.skinDisease), rightWidth);
+  const diseaseLines = doc.splitTextToSize(capitalize(formatSkinDisease(item.skinDisease)), rightWidth);
   doc.text(diseaseLines, rightX, y + 7);
 
   const riskLevel = getRiskLevel(item.percentDangerLevel);
@@ -250,5 +251,5 @@ export async function generatePredictionPdf(
   });
 
   const fileDate = new Date(item.createdAt).toISOString().slice(0, 10);
-  doc.save(`tsubaki-${item.skinDisease.toLowerCase().replace(/\s+/g, "-")}-${fileDate}.pdf`);
+  doc.save(`tsubaki-${formatSkinDisease(item.skinDisease).toLowerCase().replace(/\s+/g, "-")}-${fileDate}.pdf`);
 }

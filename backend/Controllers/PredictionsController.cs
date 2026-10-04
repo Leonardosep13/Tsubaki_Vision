@@ -35,6 +35,20 @@ namespace backend.Controllers
 				return BadRequest(new { message = "Selecciona una imagen valida." });
 			}
 
+			if (!SymptomCatalog.TryNormalize(request.Symptoms, out string symptoms))
+			{
+				return BadRequest(new { message = "Selecciona sintomas validos de la lista." });
+			}
+
+			request.Symptoms = symptoms;
+
+			if (!ZoneCatalog.TryNormalize(request.Zone, out string zone))
+			{
+				return BadRequest(new { message = "Selecciona una zona de la piel valida." });
+			}
+
+			request.Zone = zone;
+
 			UserProfileDto? profile = await GetCurrentProfileAsync();
 			if (profile is null)
 			{
@@ -43,7 +57,7 @@ namespace backend.Controllers
 
 			try
 			{
-				PredictionDiagnosisDto diagnosis = await _predictionService.GetDiagnosisAsync(profile.UserProfileId, request, cancellationToken);
+				PredictionDiagnosisResultDto diagnosis = await _predictionService.GetDiagnosisAsync(profile.UserProfileId, request, cancellationToken);
 				return Ok(diagnosis);
 			}
 			catch (HttpRequestException ex)
@@ -64,6 +78,20 @@ namespace backend.Controllers
 			{
 				return BadRequest(new { message = "Selecciona una imagen valida." });
 			}
+
+			if (!SymptomCatalog.TryNormalize(request.Symptoms, out string symptoms))
+			{
+				return BadRequest(new { message = "Selecciona sintomas validos de la lista." });
+			}
+
+			request.Symptoms = symptoms;
+
+			if (!ZoneCatalog.TryNormalize(request.Zone, out string zone))
+			{
+				return BadRequest(new { message = "Selecciona una zona de la piel valida." });
+			}
+
+			request.Zone = zone;
 
 			UserProfileDto? profile = await GetCurrentProfileAsync();
 			if (profile is null)
@@ -91,8 +119,15 @@ namespace backend.Controllers
 				request.City = validCity;
 			}
 
-			PredictionHistoryItemDto saved = await _predictionService.SavePredictionAsync(profile.UserProfileId, request, cancellationToken);
-			return CreatedAtAction(nameof(GetHistory), new { }, saved);
+			try
+			{
+				PredictionHistoryItemDto saved = await _predictionService.SavePredictionAsync(profile.UserProfileId, request, cancellationToken);
+				return CreatedAtAction(nameof(GetHistory), new { }, saved);
+			}
+			catch (DiagnosisNotFoundException ex)
+			{
+				return BadRequest(new { message = ex.Message });
+			}
 		}
 
 		[HttpGet]
@@ -106,6 +141,30 @@ namespace backend.Controllers
 
 			IEnumerable<PredictionHistoryItemDto> history = await _predictionService.GetHistoryAsync(profile.UserProfileId, filter, cancellationToken);
 			return Ok(history);
+		}
+
+		[HttpPatch("{id:int}/review")]
+		public async Task<IActionResult> UpdateReview(int id, [FromBody] UpdatePredictionReviewDto request, CancellationToken cancellationToken)
+		{
+			UserProfileDto? profile = await GetCurrentProfileAsync();
+			if (profile is null)
+			{
+				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+			}
+
+			try
+			{
+				await _predictionService.UpdateReviewAsync(profile.UserProfileId, id, request.IsCorrect, cancellationToken);
+				return NoContent();
+			}
+			catch (KeyNotFoundException ex)
+			{
+				return NotFound(new { message = ex.Message });
+			}
+			catch (UnauthorizedAccessException)
+			{
+				return Forbid(JwtBearerDefaults.AuthenticationScheme);
+			}
 		}
 
 		[HttpDelete("{id:int}")]
