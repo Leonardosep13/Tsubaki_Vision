@@ -7,7 +7,7 @@ UI en Next.js 15 (App Router) para Tsubaki Vision. Consume la API del
 ## Objetivo
 
 Ofrecer el flujo de registro/login, gestión de perfil y la pantalla de
-diagnóstico (subir imagen + datos clínicos, ver la opinión generada) e
+predicción (subir imagen + datos clínicos, ver la opinión generada) e
 historial de predicciones del usuario autenticado.
 
 ## Estructura del proyecto

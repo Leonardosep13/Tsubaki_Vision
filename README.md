@@ -1,6 +1,6 @@
 # Tsubaki Vision
 
-Aplicación full-stack de apoyo al diagnóstico dermatológico. El usuario sube una
+Aplicación full-stack de apoyo a la predicción de enfermedades dermatológicas. El usuario sube una
 foto de una lesión de piel junto con datos clínicos básicos (zona, edad,
 síntomas) y recibe una opinión generada por un modelo de clasificación de
 imágenes (EfficientNetB3) enriquecida con una explicación en lenguaje natural

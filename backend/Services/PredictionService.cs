@@ -15,7 +15,7 @@ namespace backend.Services
 		private readonly IPredictionRepository _predictionRepository;
 		private readonly ISupabaseStorageService _storageService;
 		private readonly IMapper _mapper;
-		private readonly IDiagnosisCache _diagnosisCache;
+		private readonly IPredictionDraftCache _predictionDraftCache;
 
 		public PredictionService(
 			HttpClient httpClient,
@@ -23,7 +23,7 @@ namespace backend.Services
 			IPredictionRepository predictionRepository,
 			ISupabaseStorageService storageService,
 			IMapper mapper,
-			IDiagnosisCache diagnosisCache)
+			IPredictionDraftCache predictionDraftCache)
 		{
 			_httpClient = httpClient;
 			_fastApiBaseUrl = configuration["FastApi:BaseUrl"]
@@ -32,10 +32,10 @@ namespace backend.Services
 			_predictionRepository = predictionRepository;
 			_storageService = storageService;
 			_mapper = mapper;
-			_diagnosisCache = diagnosisCache;
+			_predictionDraftCache = predictionDraftCache;
 		}
 
-		public async Task<PredictionDiagnosisResultDto> GetDiagnosisAsync(int userProfileId, PredictionRequestDto request, CancellationToken cancellationToken = default)
+		public async Task<PredictionResultDto> PredictAsync(int userProfileId, PredictionRequestDto request, CancellationToken cancellationToken = default)
 		{
 			string imageHash = await ComputeImageHashAsync(request.File!, cancellationToken);
 
@@ -68,8 +68,8 @@ namespace backend.Services
 				throw new InvalidOperationException("La respuesta de FastAPI no se pudo deserializar.");
 			}
 
-			PredictionDiagnosisDto opinion = fastApiResponse.Opinion;
-			Guid diagnosisId = _diagnosisCache.Store(new StoredDiagnosis(
+			PredictionOpinionDto opinion = fastApiResponse.Opinion;
+			Guid draftId = _predictionDraftCache.Store(new StoredPredictionDraft(
 				userProfileId,
 				imageHash,
 				opinion.SkinDisease,
@@ -78,9 +78,9 @@ namespace backend.Services
 				fastApiResponse.PredictedClass,
 				fastApiResponse.Confidence));
 
-			return new PredictionDiagnosisResultDto
+			return new PredictionResultDto
 			{
-				DiagnosisId = diagnosisId,
+				PredictionDraftId = draftId,
 				SkinDisease = opinion.SkinDisease,
 				AiFeedback = opinion.AiFeedback,
 				PercentDangerLevel = opinion.PercentDangerLevel
@@ -95,12 +95,12 @@ namespace backend.Services
 
 		public async Task<PredictionHistoryItemDto> SavePredictionAsync(int userProfileId, SavePredictionRequestDto request, CancellationToken cancellationToken = default)
 		{
-			StoredDiagnosis diagnosis = _diagnosisCache.Get(userProfileId, request.DiagnosisId)
-				?? throw new DiagnosisNotFoundException("El diagnostico expiro o no existe. Vuelve a analizar la imagen.");
+			StoredPredictionDraft draft = _predictionDraftCache.Get(userProfileId, request.PredictionDraftId)
+				?? throw new PredictionDraftNotFoundException("La prediccion expiro o no existe. Vuelve a analizar la imagen.");
 
-			if (await ComputeImageHashAsync(request.File!, cancellationToken) != diagnosis.ImageSha256)
+			if (await ComputeImageHashAsync(request.File!, cancellationToken) != draft.ImageSha256)
 			{
-				throw new DiagnosisNotFoundException("La imagen no corresponde al diagnostico. Vuelve a analizar la imagen.");
+				throw new PredictionDraftNotFoundException("La imagen no corresponde a la prediccion. Vuelve a analizar la imagen.");
 			}
 
 			string objectPath = await _storageService.UploadPredictionImageAsync(userProfileId, request.File!);
@@ -108,12 +108,12 @@ namespace backend.Services
 			Prediction prediction = new()
 			{
 				PredictionId = 0,
-				SkinDisease = diagnosis.SkinDisease,
+				SkinDisease = draft.SkinDisease,
 				ImageUrl = objectPath,
-				AiFeedback = diagnosis.AiFeedback,
-				PercentDangerLevel = diagnosis.PercentDangerLevel,
-				PredictedClass = diagnosis.PredictedClass,
-				Confidence = diagnosis.Confidence,
+				AiFeedback = draft.AiFeedback,
+				PercentDangerLevel = draft.PercentDangerLevel,
+				PredictedClass = draft.PredictedClass,
+				Confidence = draft.Confidence,
 				Zone = request.Zone ?? string.Empty,
 				State = request.State ?? string.Empty,
 				City = request.City ?? string.Empty,
@@ -127,7 +127,7 @@ namespace backend.Services
 			};
 
 			await _predictionRepository.CreateAsync(prediction);
-			_diagnosisCache.Remove(request.DiagnosisId);
+			_predictionDraftCache.Remove(request.PredictionDraftId);
 
 			PredictionHistoryItemDto historyItem = _mapper.Map<PredictionHistoryItemDto>(prediction);
 			historyItem.ImageUrl = await _storageService.GetPredictionImageSignedUrlAsync(objectPath) ?? string.Empty;

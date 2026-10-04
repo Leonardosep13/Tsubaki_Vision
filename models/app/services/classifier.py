@@ -252,7 +252,7 @@ class KerasImageClassifier:
         client = self._get_genai_client()
 
         prompt = (
-            "Eres un asistente médico de apoyo (no diagnóstico final). "
+            "Eres un asistente médico de apoyo (tu opinión no es una evaluación médica definitiva). "
             "Analiza la imagen, la clase predicha y las probabilidades "
             "del clasificador dermatológico. "
             "Tu opinión tiene más peso que la del clasificador, aunque debes "
@@ -266,7 +266,7 @@ class KerasImageClassifier:
             "Dale recomendaciones al paciente sobre la predicción y sobre "
             "si es necesario realizar pruebas adicionales. "
 
-            "Aclara que no es un diagnóstico final y que el paciente debe "
+            "Aclara que esta predicción no es una evaluación médica definitiva y que el paciente debe "
             "acudir a un especialista para una evaluación profesional. "
 
             "Tus fuentes de información adicional a los datos ingresados "

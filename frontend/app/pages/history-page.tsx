@@ -139,7 +139,7 @@ export function HistoryPage() {
             Historial de análisis
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
-            Consulta los diagnósticos generados a partir de tus fotografías.
+            Consulta las predicciones generadas a partir de tus fotografías.
           </p>
         </div>
 

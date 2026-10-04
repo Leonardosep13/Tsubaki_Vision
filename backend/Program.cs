@@ -98,10 +98,13 @@ builder.Services.AddControllers(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddSingleton<IMexicoLocationService, MexicoLocationService>();
-builder.Services.AddSingleton<IDiagnosisCache, DiagnosisCache>();
+builder.Services.AddSingleton<IPredictionDraftCache, PredictionDraftCache>();
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<IPredictionRepository, PredictionRepository>();
+builder.Services.AddSingleton(new PredictionDataOptions(Environment.GetEnvironmentVariable("PREDICTION_DATA_TABLE_PREFIX")));
+builder.Services.AddScoped<IPredictionDataRepository, PredictionDataRepository>();
+builder.Services.AddScoped<IPredictionDataService, PredictionDataService>();
 builder.Services.AddSingleton(new SupabaseStorageOptions
 {
     Url = supabaseUrl ?? string.Empty,
@@ -177,8 +180,17 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0
             }));
 
-    // /diagnosis dispara inferencia ML y una llamada a Gemini: límite más estricto.
-    options.AddPolicy("diagnosis", context =>
+    // La exportacion CSV recorre muchas filas: limite estricto por usuario.
+    options.AddPolicy("export", context =>
+        RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 6,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    // /predict dispara inferencia ML y una llamada a Gemini: límite más estricto.
+    options.AddPolicy("predict", context =>
         RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,
@@ -188,6 +200,12 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+var predictionDataOptions = app.Services.GetRequiredService<PredictionDataOptions>();
+if (predictionDataOptions.IsOverridden)
+{
+    app.Logger.LogWarning("Las consultas de datos leen la tabla \"{Table}\" en lugar de \"Predictions\".", predictionDataOptions.PredictionsTable);
+}
 
 if (string.Equals(Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"), "true", StringComparison.OrdinalIgnoreCase))
 {

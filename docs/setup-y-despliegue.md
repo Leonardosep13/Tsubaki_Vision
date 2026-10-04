@@ -360,7 +360,7 @@ Prueba funcional en el navegador:
 
 1. Abre `https://tudominio.com` → redirige a `/auth`.
 2. Regístrate / inicia sesión.
-3. Sube una imagen y solicita un diagnóstico.
+3. Sube una imagen y solicita una predicción.
 
 Cuando todo funcione, sube `HSTS_MAX_AGE=31536000` en `./.env` y ejecuta `./docker-up.sh up -d`.
 
@@ -434,8 +434,8 @@ docker compose down
 | Login funciona pero las peticiones devuelven 401 | Cookie `Secure` sin HTTPS, o dominio distinto | Accede siempre por `https://<SITE_DOMAIN>` |
 | Error CORS en el navegador | `SITE_DOMAIN` no coincide con la URL usada | Usa exactamente el dominio configurado |
 | 400 "Invalid Host" | Host no incluido en `AllowedHosts` | Accede por `SITE_DOMAIN` (el compose lo configura) |
-| 429 Too Many Requests | Rate limiting (120/min global, 10/min en diagnóstico) | Espera 1 minuto; ajusta límites en `backend/Program.cs` |
+| 429 Too Many Requests | Rate limiting (120/min global, 10/min en predicción) | Espera 1 minuto; ajusta límites en `backend/Program.cs` |
 | 502 en `/api/...` justo tras `up` | Backend aún arrancando | Espera al healthcheck (`docker compose ps`) |
-| Diagnóstico tarda y falla | Gemini lento o clave inválida | Revisa `docker compose logs models` y `GOOGLE_API_KEY` |
+| La predicción tarda y falla | Gemini lento o clave inválida | Revisa `docker compose logs models` y `GOOGLE_API_KEY` |
 | Login/registro redirige mal | URLs de Supabase mal configuradas | Revisa Site URL / Redirect URLs (§3.4) |
 | Disco lleno | Imágenes/capas antiguas | `docker image prune -af` y `docker builder prune -f` |

@@ -1,14 +1,14 @@
 import { apiFetch } from "./client";
 
-export type DiagnosisResult = {
+export type PredictionResult = {
   /** Se envía de vuelta al guardar: el servidor conserva el resultado de la IA. */
-  diagnosisId: string;
+  predictionDraftId: string;
   skinDisease: string;
   aiFeedback: string;
   percentDangerLevel: number;
 };
 
-export type DiagnosisRequest = {
+export type PredictionRequest = {
   file: File;
   zone: string;
   symptoms: string;
@@ -18,7 +18,7 @@ export type DiagnosisRequest = {
   city: string;
 };
 
-export type SavePredictionRequest = DiagnosisRequest & { diagnosisId: string };
+export type SavePredictionRequest = PredictionRequest & { predictionDraftId: string };
 
 export type PredictionHistoryItem = {
   predictionId: number;
@@ -48,9 +48,9 @@ export type PredictionHistoryFilters = {
 export const predictionsApi = {
   /**
    * Envía la imagen y los datos al backend → FastAPI → modelo.
-   * Endpoint: POST /api/predictions/diagnosis (multipart/form-data)
+   * Endpoint: POST /api/predictions/predict (multipart/form-data)
    */
-  diagnose: (req: DiagnosisRequest): Promise<Response> => {
+  predict: (req: PredictionRequest): Promise<Response> => {
     const form = new FormData();
     form.append("file", req.file, req.file.name);
     form.append("zone", req.zone);
@@ -58,7 +58,7 @@ export const predictionsApi = {
     form.append("additionalInfo", req.additionalInfo);
     form.append("age", String(req.age));
 
-    return apiFetch("/api/predictions/diagnosis", {
+    return apiFetch("/api/predictions/predict", {
       method: "POST",
       body: form,
       // El modelo de IA puede tardar más que una llamada API normal.
@@ -67,7 +67,7 @@ export const predictionsApi = {
   },
 
   /**
-   * Persiste un diagnóstico ya generado (el usuario decidió guardarlo).
+   * Persiste una predicción ya generada (el usuario decidió guardarlo).
    * Endpoint: POST /api/predictions (multipart/form-data)
    */
   save: (req: SavePredictionRequest): Promise<Response> => {
@@ -79,7 +79,7 @@ export const predictionsApi = {
     form.append("age", String(req.age));
     form.append("state", req.state);
     form.append("city", req.city);
-    form.append("diagnosisId", req.diagnosisId);
+    form.append("predictionDraftId", req.predictionDraftId);
 
     return apiFetch("/api/predictions", {
       method: "POST",

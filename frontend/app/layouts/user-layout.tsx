@@ -40,7 +40,10 @@ const NAV_LINKS = [
   { href: "/profile", label: "Perfil" },
 ] as const;
 
-const ADMIN_NAV_LINKS = [{ href: "/users", label: "Usuarios" }] as const;
+const ADMIN_NAV_LINKS = [
+  { href: "/users", label: "Usuarios" },
+  { href: "/data", label: "Análisis por Predicción" },
+] as const;
 
 export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
   const pathname = usePathname();

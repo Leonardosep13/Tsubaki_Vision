@@ -10,7 +10,7 @@ import { SYMPTOMS_SEPARATOR } from "../../lib/symptoms";
 import { AnalysisFormCard } from "../components/analysis-form-card";
 import { ImageCropModal } from "../components/image-crop-modal";
 import { isValidMexicoLocation } from "../../lib/mexico-locations";
-import { predictionsApi, type DiagnosisResult } from "../api/predictions";
+import { predictionsApi, type PredictionResult } from "../api/predictions";
 import { formatSkinDisease } from "../../lib/skin-disease";
 import { getRiskLevel, RISK_LEVEL_HEX, RISK_LEVEL_LABEL } from "../../lib/risk-level";
 
@@ -73,7 +73,7 @@ export function DashboardPage() {
   async function showResultModal(
     formEl: HTMLFormElement,
     file: File,
-    result: DiagnosisResult,
+    result: PredictionResult,
     context: {
       zone: string;
       symptoms: string;
@@ -120,7 +120,7 @@ export function DashboardPage() {
         age: context.age,
         state: context.state,
         city: context.city,
-        diagnosisId: result.diagnosisId,
+        predictionDraftId: result.predictionDraftId,
       });
 
       if (!saveRes.ok) {
@@ -183,7 +183,7 @@ export function DashboardPage() {
     setFormMessage("");
 
     try {
-      const res = await predictionsApi.diagnose({
+      const res = await predictionsApi.predict({
         file,
         zone,
         symptoms,
@@ -200,7 +200,7 @@ export function DashboardPage() {
         return;
       }
 
-      const result: DiagnosisResult = await res.json();
+      const result: PredictionResult = await res.json();
       await showResultModal(formEl, file, result, {
         zone,
         symptoms,

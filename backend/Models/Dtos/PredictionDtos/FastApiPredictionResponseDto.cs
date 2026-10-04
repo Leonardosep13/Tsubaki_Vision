@@ -5,7 +5,7 @@ namespace backend.Models.Dtos.PredictionDtos
     public class FastApiPredictionResponseDto
     {
         [JsonPropertyName("opinion")]
-        public PredictionDiagnosisDto Opinion { get; set; } = new();
+        public PredictionOpinionDto Opinion { get; set; } = new();
 
         [JsonPropertyName("predictedClass")]
         public string? PredictedClass { get; set; }

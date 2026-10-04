@@ -136,7 +136,7 @@ export async function generatePredictionPdf(
 
   let y = headerHeight + 12;
 
-  // ── Foto + diagnóstico ───────────────────────────────────────────────
+  // ── Foto + predicción ───────────────────────────────────────────────
   const photoBox = 56;
   const hasPhoto = Boolean(image);
   const rightX = hasPhoto ? marginX + photoBox + 10 : marginX;

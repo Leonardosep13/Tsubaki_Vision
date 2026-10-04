@@ -22,7 +22,7 @@
             max_size 12MB
         }
         reverse_proxy tsubaki-backend:5217 {
-            # El diagnóstico llama a Gemini y puede tardar
+            # La predicción llama a Gemini y puede tardar
             transport http {
                 response_header_timeout 90s
             }

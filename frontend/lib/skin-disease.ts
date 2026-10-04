@@ -11,3 +11,8 @@ const SKIN_DISEASE_LABELS: Record<string, string> = {
 export function formatSkinDisease(value: string): string {
   return SKIN_DISEASE_LABELS[value] ?? value;
 }
+
+export const SKIN_DISEASE_OPTIONS = Object.entries(SKIN_DISEASE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));

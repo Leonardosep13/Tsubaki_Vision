@@ -340,7 +340,7 @@ export function PredictionHistoryList({ items, onDelete, onReview }: PredictionH
           Todavía no tienes análisis
         </p>
         <p className="mt-2 text-sm text-zinc-500">
-          Los diagnósticos que generes aparecerán aquí.
+          Las predicciones que generes aparecerán aquí.
         </p>
       </div>
     );

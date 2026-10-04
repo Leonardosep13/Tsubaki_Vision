@@ -9,7 +9,7 @@ namespace backend.Mapping
     {
         public PredictionMappingProfile()
         {
-            CreateMap<Prediction, PredictionDiagnosisDto>();
+            CreateMap<Prediction, PredictionOpinionDto>();
             CreateMap<Prediction, PredictionHistoryItemDto>();
         }
     }

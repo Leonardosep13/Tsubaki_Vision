@@ -11,7 +11,7 @@ namespace backend.Models.Dtos.PredictionDtos
         public string? State { get; set; }
         public string? City { get; set; }
         public string? AdditionalInfo { get; set; }
-        // Id devuelto por /diagnosis; el resultado de la IA se toma del servidor, no del cliente.
-        public Guid DiagnosisId { get; set; }
+        // Id devuelto por /predict; el resultado de la IA se toma del servidor, no del cliente.
+        public Guid PredictionDraftId { get; set; }
     }
 }

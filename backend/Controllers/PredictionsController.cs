@@ -25,10 +25,10 @@ namespace backend.Controllers
 			_locationService = locationService;
 		}
 
-		[HttpPost("diagnosis")]
-		[EnableRateLimiting("diagnosis")]
+		[HttpPost("predict")]
+		[EnableRateLimiting("predict")]
 		[RequestSizeLimit(10 * 1024 * 1024)]
-		public async Task<IActionResult> GetDiagnosis([FromForm] PredictionRequestDto request, CancellationToken cancellationToken)
+		public async Task<IActionResult> Predict([FromForm] PredictionRequestDto request, CancellationToken cancellationToken)
 		{
 			if (request.File is null || request.File.Length == 0)
 			{
@@ -57,12 +57,12 @@ namespace backend.Controllers
 
 			try
 			{
-				PredictionDiagnosisResultDto diagnosis = await _predictionService.GetDiagnosisAsync(profile.UserProfileId, request, cancellationToken);
-				return Ok(diagnosis);
+				PredictionResultDto prediction = await _predictionService.PredictAsync(profile.UserProfileId, request, cancellationToken);
+				return Ok(prediction);
 			}
 			catch (HttpRequestException ex)
 			{
-				return StatusCode(StatusCodes.Status502BadGateway, new { message = "Error al comunicarse con el servicio de diagnostico.", detail = ex.Message });
+				return StatusCode(StatusCodes.Status502BadGateway, new { message = "Error al comunicarse con el servicio de prediccion.", detail = ex.Message });
 			}
 			catch (InvalidOperationException ex)
 			{
@@ -124,7 +124,7 @@ namespace backend.Controllers
 				PredictionHistoryItemDto saved = await _predictionService.SavePredictionAsync(profile.UserProfileId, request, cancellationToken);
 				return CreatedAtAction(nameof(GetHistory), new { }, saved);
 			}
-			catch (DiagnosisNotFoundException ex)
+			catch (PredictionDraftNotFoundException ex)
 			{
 				return BadRequest(new { message = ex.Message });
 			}
