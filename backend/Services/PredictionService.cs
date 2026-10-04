@@ -77,6 +77,8 @@ namespace backend.Services
 				AiFeedback = request.AiFeedback,
 				PercentDangerLevel = request.PercentDangerLevel,
 				Zone = request.Zone ?? string.Empty,
+				State = request.State ?? string.Empty,
+				City = request.City ?? string.Empty,
 				Symptoms = request.Symptoms ?? string.Empty,
 				AdditionalInfo = request.AdditionalInfo ?? string.Empty,
 				Age = request.Age ?? 0,

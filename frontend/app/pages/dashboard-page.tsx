@@ -8,6 +8,7 @@ import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
 import { AnalysisFormCard } from "../components/analysis-form-card";
 import { ImageCropModal } from "../components/image-crop-modal";
+import { isValidMexicoLocation } from "../../lib/mexico-locations";
 import { predictionsApi, type DiagnosisResult } from "../api/predictions";
 import { getRiskLevel, RISK_LEVEL_HEX, RISK_LEVEL_LABEL } from "../../lib/risk-level";
 
@@ -71,7 +72,14 @@ export function DashboardPage() {
     formEl: HTMLFormElement,
     file: File,
     result: DiagnosisResult,
-    context: { zone: string; symptoms: string; additionalInfo: string; age: number },
+    context: {
+      zone: string;
+      symptoms: string;
+      additionalInfo: string;
+      age: number;
+      state: string;
+      city: string;
+    },
   ) {
     const riskPercent = (result.percentDangerLevel * 100).toFixed(1);
     const riskLevel = getRiskLevel(result.percentDangerLevel);
@@ -108,6 +116,8 @@ export function DashboardPage() {
         symptoms: context.symptoms,
         additionalInfo: context.additionalInfo,
         age: context.age,
+        state: context.state,
+        city: context.city,
         ...result,
       });
 
@@ -159,6 +169,13 @@ export function DashboardPage() {
     const zone = (data.get("skinZone") as string) ?? "";
     const symptoms = (data.get("symptoms") as string) ?? "";
     const additionalInfo = (data.get("notes") as string) ?? "";
+    const state = (data.get("state") as string) ?? "";
+    const city = (data.get("city") as string) ?? "";
+
+    if (!isValidMexicoLocation(state, city)) {
+      setFormMessage("Selecciona el estado y la ciudad de México.");
+      return;
+    }
 
     setIsSubmitting(true);
     setFormMessage("");
@@ -170,6 +187,8 @@ export function DashboardPage() {
         symptoms,
         additionalInfo,
         age: user.age,
+        state,
+        city,
       });
 
       if (!res.ok) {
@@ -185,6 +204,8 @@ export function DashboardPage() {
         symptoms,
         additionalInfo,
         age: user.age,
+        state,
+        city,
       });
     } catch (err) {
       setFormMessage(

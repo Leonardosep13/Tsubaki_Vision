@@ -5,6 +5,7 @@ import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "../context/session-context";
 import { CustomSelect } from "./custom-select";
+import { LocationSelect } from "./location-select";
 
 type AnalysisFormCardProps = {
   previewUrl: string | null;
@@ -62,6 +63,27 @@ function SkinZoneSelect() {
         placeholder="Selecciona una zona"
       />
     </div>
+  );
+}
+
+/** Ubicación del análisis: parte de la del perfil, pero puede ajustarse. */
+function AnalysisLocationSelect() {
+  const { user } = useSession();
+  const [location, setLocation] = useState({
+    state: user?.state ?? "",
+    city: user?.city ?? "",
+  });
+
+  return (
+    <>
+      <input type="hidden" name="state" value={location.state} />
+      <input type="hidden" name="city" value={location.city} />
+      <LocationSelect
+        state={location.state}
+        city={location.city}
+        onChange={setLocation}
+      />
+    </>
   );
 }
 
@@ -304,6 +326,8 @@ export function AnalysisFormCard({
             </label>
             <SkinZoneSelect />
           </div>
+
+          <AnalysisLocationSelect />
 
           <div>
             <label

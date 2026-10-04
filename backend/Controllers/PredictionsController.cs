@@ -16,11 +16,13 @@ namespace backend.Controllers
 	{
 		private readonly IPredictionService _predictionService;
 		private readonly IUserProfileService _userProfileService;
+		private readonly IMexicoLocationService _locationService;
 
-		public PredictionsController(IPredictionService predictionService, IUserProfileService userProfileService)
+		public PredictionsController(IPredictionService predictionService, IUserProfileService userProfileService, IMexicoLocationService locationService)
 		{
 			_predictionService = predictionService;
 			_userProfileService = userProfileService;
+			_locationService = locationService;
 		}
 
 		[HttpPost("diagnosis")]
@@ -67,6 +69,26 @@ namespace backend.Controllers
 			if (profile is null)
 			{
 				return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
+			}
+
+			// Si no se indica ubicacion se usa la del perfil; si se indica, debe ser valida.
+			string? state = request.State;
+			string? city = request.City;
+			if (string.IsNullOrWhiteSpace(state) && string.IsNullOrWhiteSpace(city))
+			{
+				state = profile.State;
+				city = profile.City;
+			}
+
+			if (!string.IsNullOrWhiteSpace(state) || !string.IsNullOrWhiteSpace(city))
+			{
+				if (!_locationService.TryNormalize(state, city, out string validState, out string validCity))
+				{
+					return BadRequest(new { message = "Selecciona un estado y una ciudad validos de Mexico." });
+				}
+
+				request.State = validState;
+				request.City = validCity;
 			}
 
 			PredictionHistoryItemDto saved = await _predictionService.SavePredictionAsync(profile.UserProfileId, request, cancellationToken);

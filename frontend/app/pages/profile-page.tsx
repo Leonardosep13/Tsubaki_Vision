@@ -7,7 +7,9 @@ import { useAuth } from "../hooks/use-auth";
 import { useSession } from "../context/session-context";
 import { UserLayout } from "../layouts/user-layout";
 import { ImageCropModal } from "../components/image-crop-modal";
+import { LocationSelect } from "../components/location-select";
 import { authApi } from "../api/auth";
+import { isValidMexicoLocation } from "../../lib/mexico-locations";
 
 const ACCEPTED_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PICTURE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -21,6 +23,8 @@ export function ProfilePage() {
   const [name, setName] = useState("");
   const [lastName, setLastName] = useState("");
   const [age, setAge] = useState("");
+  const [state, setState] = useState("");
+  const [city, setCity] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPicture, setIsUploadingPicture] = useState(false);
   const [message, setMessage] = useState("");
@@ -38,12 +42,20 @@ export function ProfilePage() {
     setName(user.name);
     setLastName(user.lastName);
     setAge(String(user.age));
+    setState(user.state);
+    setCity(user.city);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     setErrorMessage("");
+
+    if (!isValidMexicoLocation(state, city)) {
+      setErrorMessage("Selecciona un estado y una ciudad de México.");
+      return;
+    }
+
     setIsSaving(true);
 
     try {
@@ -51,6 +63,8 @@ export function ProfilePage() {
         name,
         lastName,
         age: age ? Number(age) : undefined,
+        state,
+        city,
       });
 
       if (!res.ok) {
@@ -246,6 +260,17 @@ export function ProfilePage() {
                 value={age}
                 onChange={(event) => setAge(event.target.value)}
                 className="w-full max-w-40 rounded-xl border border-[#EED1D1] bg-[#FFF9F9] px-4 py-3.5 text-zinc-900 outline-none transition focus:border-[#E36B52] focus:bg-white focus:ring-3 focus:ring-[#E36B52]/15"
+              />
+            </div>
+
+            <div className="mt-5">
+              <LocationSelect
+                state={state}
+                city={city}
+                onChange={(location) => {
+                  setState(location.state);
+                  setCity(location.city);
+                }}
               />
             </div>
 

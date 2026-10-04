@@ -61,6 +61,28 @@ namespace backend.Services
         public Task DeletePredictionImageAsync(string objectPath)
             => DeleteAsync(PredictionsBucket, objectPath);
 
+        public Task DeleteProfilePictureAsync(string objectPath)
+            => DeleteAsync(ProfilePicturesBucket, objectPath);
+
+        public async Task DeleteAuthUserAsync(Guid authUserId)
+        {
+            if (string.IsNullOrWhiteSpace(_options.Url) || string.IsNullOrWhiteSpace(_options.ServiceRoleKey))
+                throw new InvalidOperationException("Supabase no está configurado para eliminar usuarios.");
+
+            // _httpClient apunta a storage/v1, por eso se usa una URL absoluta hacia Auth.
+            using var request = new HttpRequestMessage(
+                HttpMethod.Delete, $"{_options.Url.TrimEnd('/')}/auth/v1/admin/users/{authUserId}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ServiceRoleKey);
+            request.Headers.Add("apikey", _options.ServiceRoleKey);
+
+            using HttpResponseMessage response = await _httpClient.SendAsync(request);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return;
+
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"No fue posible eliminar la cuenta en Supabase Auth ({response.StatusCode}).");
+        }
+
         private async Task<string> UploadAsync(string bucket, string ownerFolder, IFormFile file)
         {
             if (file is null || file.Length == 0)

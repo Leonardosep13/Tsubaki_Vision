@@ -7,8 +7,8 @@ using System.Security.Claims;
 
 namespace backend.Controllers
 {
-    public record SyncProfileRequest(string? Name, string? LastName, string? ProfilePicture, int? Age);
-    public record UpdateProfileRequest(string? Name, string? LastName, int? Age);
+    public record SyncProfileRequest(string? Name, string? LastName, string? ProfilePicture, int? Age, string? State, string? City);
+    public record UpdateProfileRequest(string? Name, string? LastName, int? Age, string? State, string? City);
 
     /// <summary>
     /// Responsable de la gestión del perfil del usuario autenticado (creación,
@@ -21,10 +21,12 @@ namespace backend.Controllers
     public class ProfileController : ControllerBase
     {
         private readonly IUserProfileService _userProfileService;
+        private readonly IMexicoLocationService _locationService;
 
-        public ProfileController(IUserProfileService userProfileService)
+        public ProfileController(IUserProfileService userProfileService, IMexicoLocationService locationService)
         {
             _userProfileService = userProfileService;
+            _locationService = locationService;
         }
 
         /// <summary>
@@ -44,8 +46,11 @@ namespace backend.Controllers
             if (string.IsNullOrEmpty(email))
                 return Unauthorized(new { message = "Email no encontrado en el token." });
 
+            if (!TryResolveLocation(request?.State, request?.City, out string? state, out string? city, out IActionResult? locationError))
+                return locationError!;
+
             UserProfileDto profile = await _userProfileService.GetOrCreateProfileAsync(
-                authUserId.Value, email, request?.Name, request?.LastName, request?.ProfilePicture, request?.Age ?? 0);
+                authUserId.Value, email, request?.Name, request?.LastName, request?.ProfilePicture, request?.Age ?? 0, state, city);
 
             return Ok(profile);
         }
@@ -77,8 +82,11 @@ namespace backend.Controllers
             if (authUserId is null)
                 return Unauthorized();
 
+            if (!TryResolveLocation(request.State, request.City, out string? state, out string? city, out IActionResult? locationError))
+                return locationError!;
+
             UserProfileDto? profile = await _userProfileService.UpdateProfileAsync(
-                authUserId.Value, request.Name, request.LastName, request.Age);
+                authUserId.Value, request.Name, request.LastName, request.Age, state, city);
             if (profile is null)
                 return NotFound(new { message = "Perfil no encontrado. Llama a POST /api/auth/sync primero." });
 
@@ -112,6 +120,116 @@ namespace backend.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+        }
+
+        /// <summary>
+        /// Lista paginada de usuarios con filtros opcionales (solo admin). El admin se
+        /// identifica por el JWT, nunca por un parámetro del cliente.
+        /// </summary>
+        [HttpGet("all-users")]
+        public async Task<IActionResult> GetAllUsersAdminAsync([FromQuery] UserProfileFilterDto filter)
+        {
+            (UserProfileDto? admin, IActionResult? error) = await RequireAdminAsync();
+            if (admin is null)
+                return error!;
+
+            return Ok(await _userProfileService.SearchProfilesAsync(filter));
+        }
+
+        /// <summary>
+        /// Modifica los datos de otro usuario (solo admin). Un admin no puede cambiar su propio rol.
+        /// </summary>
+        [HttpPut("users/{userProfileId:int}")]
+        public async Task<IActionResult> AdminUpdateUserAsync(int userProfileId, [FromBody] AdminUpdateUserDto request)
+        {
+            (UserProfileDto? admin, IActionResult? error) = await RequireAdminAsync();
+            if (admin is null)
+                return error!;
+
+            if (request.Age is < 0 or > 120)
+                return BadRequest(new { message = "La edad debe estar entre 0 y 120." });
+
+            string? role = request.Role?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(role) && role != "user" && role != "admin")
+                return BadRequest(new { message = "El rol debe ser 'user' o 'admin'." });
+
+            if (!string.IsNullOrEmpty(role) && role != "admin" && admin.UserProfileId == userProfileId)
+                return BadRequest(new { message = "No puedes quitarte tu propio rol de administrador." });
+
+            if (!TryResolveLocation(request.State, request.City, out string? state, out string? city, out IActionResult? locationError))
+                return locationError!;
+
+            UserProfileDto? updated = await _userProfileService.AdminUpdateProfileAsync(
+                userProfileId, request with { State = state, City = city, Role = role });
+            if (updated is null)
+                return NotFound(new { message = "Usuario no encontrado." });
+
+            return Ok(updated);
+        }
+
+        /// <summary>
+        /// Elimina a otro usuario, su cuenta de autenticación y sus datos (solo admin).
+        /// </summary>
+        [HttpDelete("users/{userProfileId:int}")]
+        public async Task<IActionResult> AdminDeleteUserAsync(int userProfileId)
+        {
+            (UserProfileDto? admin, IActionResult? error) = await RequireAdminAsync();
+            if (admin is null)
+                return error!;
+
+            if (admin.UserProfileId == userProfileId)
+                return BadRequest(new { message = "No puedes eliminar tu propia cuenta." });
+
+            try
+            {
+                if (!await _userProfileService.DeleteProfileAsync(userProfileId))
+                    return NotFound(new { message = "Usuario no encontrado." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message });
+            }
+
+            return NoContent();
+        }
+
+        private async Task<(UserProfileDto? Admin, IActionResult? Error)> RequireAdminAsync()
+        {
+            Guid? authUserId = GetAuthUserId();
+            if (authUserId is null)
+                return (null, Unauthorized());
+
+            UserProfileDto? profile = await _userProfileService.GetProfileByAuthUserIdAsync(authUserId.Value);
+            if (profile is null)
+                return (null, Unauthorized());
+            if (profile.Role != "admin")
+                return (null, Forbid());
+
+            return (profile, null);
+        }
+
+        /// <summary>
+        /// Sin estado ni ciudad devuelve null en ambos (no se modifica nada); si se envía alguno,
+        /// ambos deben existir en México y la ciudad debe pertenecer al estado.
+        /// </summary>
+        private bool TryResolveLocation(string? state, string? city, out string? normalizedState, out string? normalizedCity, out IActionResult? error)
+        {
+            normalizedState = null;
+            normalizedCity = null;
+            error = null;
+
+            if (string.IsNullOrWhiteSpace(state) && string.IsNullOrWhiteSpace(city))
+                return true;
+
+            if (!_locationService.TryNormalize(state, city, out string validState, out string validCity))
+            {
+                error = BadRequest(new { message = "Selecciona un estado y una ciudad validos de Mexico." });
+                return false;
+            }
+
+            normalizedState = validState;
+            normalizedCity = validCity;
+            return true;
         }
 
         private Guid? GetAuthUserId()

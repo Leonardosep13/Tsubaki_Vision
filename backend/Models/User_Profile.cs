@@ -13,6 +13,8 @@ namespace backend.Models
         public required int Age { get; set; }
         public required string ProfilePicture { get; set; } = string.Empty;
         public required string Role { get; set; } = string.Empty;
+        public required string State { get; set; } = string.Empty;
+        public required string City { get; set; } = string.Empty;
         public required Guid AuthUserId { get; set; } 
         public required DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public required DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

@@ -11,5 +11,6 @@ namespace backend.Repository
     public interface IUserProfileRepository : IGenericRepository<User_Profile, int>
     {
         Task<User_Profile?> GetByAuthUserIdAsync(Guid authUserId);
+        Task<(List<User_Profile> Items, int TotalCount)> SearchAsync(string? search, string? role, string? state, int page, int pageSize);
     }
 }

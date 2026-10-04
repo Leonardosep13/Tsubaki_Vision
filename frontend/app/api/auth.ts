@@ -6,6 +6,8 @@ export type SyncProfileData = {
   lastName?: string;
   profilePicture?: string;
   age?: number;
+  state?: string;
+  city?: string;
 };
 
 /** Datos editables del perfil ya existente. */
@@ -13,6 +15,8 @@ export type UpdateProfileData = {
   name?: string;
   lastName?: string;
   age?: number;
+  state?: string;
+  city?: string;
 };
 
 /**
@@ -44,7 +48,7 @@ export const authApi = {
   /** Obtiene el perfil del usuario autenticado. La cookie viaja sola. */
   me: () => apiFetch("/api/auth/me"),
 
-  /** Actualiza nombre, apellido y/o edad del perfil del usuario autenticado. */
+  /** Actualiza nombre, apellido, edad y/o ubicación del perfil del usuario autenticado. */
   updateProfile: (data: UpdateProfileData) =>
     apiFetch("/api/auth/me", {
       method: "PUT",

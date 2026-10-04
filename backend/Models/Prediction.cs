@@ -15,6 +15,8 @@ namespace backend.Models
         [Range(0.0, 1.0, ErrorMessage = "El valor debe estar estrictamente entre 0 y 1.")]
         public required decimal PercentDangerLevel { get; set; }
         public required string Zone { get; set; } = string.Empty;
+        public required string State { get; set; } = string.Empty;
+        public required string City { get; set; } = string.Empty;
         public required string Symptoms { get; set; } = string.Empty;
         public required string AdditionalInfo { get; set; } = string.Empty;
         public required int Age { get; set; }

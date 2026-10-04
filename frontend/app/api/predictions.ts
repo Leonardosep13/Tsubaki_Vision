@@ -12,6 +12,8 @@ export type DiagnosisRequest = {
   symptoms: string;
   additionalInfo: string;
   age: number;
+  state: string;
+  city: string;
 };
 
 export type SavePredictionRequest = DiagnosisRequest & DiagnosisResult;
@@ -26,6 +28,8 @@ export type PredictionHistoryItem = {
   symptoms: string;
   additionalInfo: string;
   age: number;
+  state: string;
+  city: string;
   createdAt: string;
 };
 
@@ -69,6 +73,8 @@ export const predictionsApi = {
     form.append("symptoms", req.symptoms);
     form.append("additionalInfo", req.additionalInfo);
     form.append("age", String(req.age));
+    form.append("state", req.state);
+    form.append("city", req.city);
     form.append("skinDisease", req.skinDisease);
     form.append("aiFeedback", req.aiFeedback);
     form.append("percentDangerLevel", String(req.percentDangerLevel));

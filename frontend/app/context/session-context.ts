@@ -8,6 +8,8 @@ export type UserProfile = {
   lastName: string;
   profilePicture: string;
   age: number;
+  state: string;
+  city: string;
   role: string;
   authUserId: string;
 };

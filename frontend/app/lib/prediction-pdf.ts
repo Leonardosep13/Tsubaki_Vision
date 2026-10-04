@@ -182,6 +182,18 @@ export async function generatePredictionPdf(
 
   doc.setFont("helvetica", "bold");
   doc.setTextColor(...hexToRgb(CORAL_DARK));
+  doc.text("UBICACIÓN", rightX, metaY);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...hexToRgb(INK));
+  const locationLines = doc.splitTextToSize(
+    item.city && item.state ? `${item.city}, ${item.state}` : "No especificada",
+    rightWidth - 24,
+  );
+  doc.text(locationLines, rightX + 24, metaY);
+  metaY += locationLines.length * 4.5 + 1;
+
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...hexToRgb(CORAL_DARK));
   doc.text("SÍNTOMAS", rightX, metaY);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...hexToRgb(INK));

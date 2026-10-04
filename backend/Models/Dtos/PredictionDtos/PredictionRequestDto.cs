@@ -8,6 +8,8 @@ namespace backend.Models.Dtos.PredictionDtos
         public string? Zone { get; set; }
         public string? Symptoms { get; set; }
         public int? Age { get; set; }
+        public string? State { get; set; }
+        public string? City { get; set; }
         public string? AdditionalInfo { get; set; }
     }
 }

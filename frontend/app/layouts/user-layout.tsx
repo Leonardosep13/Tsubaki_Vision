@@ -40,8 +40,11 @@ const NAV_LINKS = [
   { href: "/profile", label: "Perfil" },
 ] as const;
 
+const ADMIN_NAV_LINKS = [{ href: "/users", label: "Usuarios" }] as const;
+
 export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
   const pathname = usePathname();
+  const navLinks = user.role === "admin" ? [...NAV_LINKS, ...ADMIN_NAV_LINKS] : NAV_LINKS;
 
   return (
     <main className="app-gradient-bg min-h-screen px-4 py-5 text-zinc-900 sm:px-6 lg:px-10 lg:py-8">
@@ -53,7 +56,7 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
             aria-label="Navegación principal"
             className="flex w-full rounded-full bg-white/65 p-1 lg:w-auto"
           >
-            {NAV_LINKS.map((link) => {
+            {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link

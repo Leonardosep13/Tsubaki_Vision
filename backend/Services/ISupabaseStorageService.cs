@@ -33,6 +33,17 @@ namespace backend.Services
         /// Elimina la imagen de una predicción del bucket privado "predictions".
         /// </summary>
         Task DeletePredictionImageAsync(string objectPath);
+
+        /// <summary>
+        /// Elimina una foto de perfil del bucket privado "profile-pictures" (best-effort).
+        /// </summary>
+        Task DeleteProfilePictureAsync(string objectPath);
+
+        /// <summary>
+        /// Elimina la cuenta de Supabase Auth (impide volver a iniciar sesión).
+        /// Si la cuenta ya no existe se considera correcto.
+        /// </summary>
+        Task DeleteAuthUserAsync(Guid authUserId);
     }
 }
 

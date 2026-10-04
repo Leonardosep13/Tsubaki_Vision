@@ -184,6 +184,12 @@ function PredictionDetailModal({ item, onClose, onDelete }: PredictionDetailModa
               <dt className="text-xs font-medium text-[#A24D4D]">Zona</dt>
               <dd className="mt-1 text-sm text-zinc-700 capitalize">{item.zone || "No especificada"}</dd>
             </div>
+            <div className="rounded-2xl bg-[#FFF9F9] p-4 sm:col-span-2">
+              <dt className="text-xs font-medium text-[#A24D4D]">Ubicación</dt>
+              <dd className="mt-1 text-sm text-zinc-700">
+                {item.city && item.state ? `${item.city}, ${item.state}` : "No especificada"}
+              </dd>
+            </div>
             <div className="rounded-2xl bg-[#FFF9F9] p-4">
               <dt className="text-xs font-medium text-[#A24D4D]">Edad</dt>
               <dd className="mt-1 text-sm text-zinc-700">{item.age || "No especificada"}</dd>
@@ -314,6 +320,13 @@ export function PredictionHistoryList({ items, onDelete }: PredictionHistoryList
                 <p className="mt-3 text-xs text-zinc-500 capitalize">
                   <span className="font-medium text-zinc-700">Zona:</span>{" "}
                   {item.zone}
+                </p>
+              )}
+
+              {item.city && item.state && (
+                <p className="mt-1 text-xs text-zinc-500">
+                  <span className="font-medium text-zinc-700">Ubicación:</span>{" "}
+                  {item.city}, {item.state}
                 </p>
               )}
 

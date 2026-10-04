@@ -7,6 +7,8 @@ import { supabase } from "../../lib/supabase";
 import { useSession } from "../context/session-context";
 import { authApi } from "../api/auth";
 import { ImageCropModal } from "./image-crop-modal";
+import { LocationSelect } from "./location-select";
+import { isValidMexicoLocation } from "../../lib/mexico-locations";
 
 const ACCEPTED_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PICTURE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -31,6 +33,8 @@ export function RegisterForm() {
     name: string;
   } | null>(null);
   const [age, setAge] = useState("");
+  const [state, setState] = useState("");
+  const [city, setCity] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -83,6 +87,11 @@ export function RegisterForm() {
       return;
     }
 
+    if (!isValidMexicoLocation(state, city)) {
+      setError("Selecciona un estado y una ciudad de México.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -103,6 +112,8 @@ export function RegisterForm() {
         name: name || undefined,
         lastName: lastName || undefined,
         age: age ? Number(age) : undefined,
+        state,
+        city,
       };
 
       if (data.session) {
@@ -210,6 +221,15 @@ export function RegisterForm() {
           placeholder="Tu edad"
         />
       </div>
+
+      <LocationSelect
+        state={state}
+        city={city}
+        onChange={(location) => {
+          setState(location.state);
+          setCity(location.city);
+        }}
+      />
 
       <div>
         <label className="mb-2 block text-sm font-medium text-zinc-700">

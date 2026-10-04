@@ -68,13 +68,10 @@ cp frontend/.env.example frontend/.env
 cp models/.env.example   models/.env
 ```
 
-Completa los valores. Para desarrollo local en `frontend/.env`:
-
-```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:5217
-```
-
-(En local no hay Caddy, por eso el frontend necesita la URL absoluta del backend.)
+Completa los valores. Deja `NEXT_PUBLIC_API_URL=` **vacío** en `frontend/.env`: el navegador llama a `/api/...`
+en el mismo origen y, en desarrollo, [next.config.ts](../frontend/next.config.ts) reenvía `/api/*` al backend
+(`http://localhost:5217`, configurable con `DEV_BACKEND_URL`). Así hace el papel de Caddy y la cookie de sesión
+funciona sin CORS.
 
 #### Paso 2 — Models (puerto 8000)
 
@@ -130,7 +127,7 @@ Abre http://localhost:3000.
 1. Exporta el origen permitido antes de `dotnet run`:
    `FRONTEND_ORIGINS=http://localhost:3000,http://<IP-LAN>:3000`.
 2. Agrega `<IP-LAN>` a `allowedDevOrigins` en [next.config.ts](../frontend/next.config.ts).
-3. Usa `NEXT_PUBLIC_API_URL=http://<IP-LAN>:5217`.
+3. No cambies `NEXT_PUBLIC_API_URL` (vacío): el rewrite del frontend ya reenvía `/api` al backend.
 4. Nota: la cámara (`getUserMedia`) exige HTTPS fuera de `localhost`; para probarla en móvil usa la Opción B.
 
 ### 2.3 Opción B — Todo el stack con Docker (réplica de producción)
@@ -433,6 +430,7 @@ docker compose down
 | Migración falla por índice único en `AuthUserId` | Hay `AuthUserId` duplicados en `UserProfiles` | Depura los duplicados y reinicia el backend |
 | Caddy no obtiene certificado | DNS no resuelve a la VM, o NSG bloquea 80/443 | `dig +short dominio`, revisa NSG; mira `docker compose logs caddy` |
 | Navegador: "No es seguro" en local | CA interna de Caddy | Normal con `SITE_DOMAIN=localhost`; acepta la advertencia |
+| Desarrollo local: `GET /api/... 404` en la consola de Next | Next.js se arrancó antes del cambio en `next.config.ts`, o el backend no está en `:5217` | Reinicia `yarn dev` y verifica `curl localhost:5217/health` (usa `DEV_BACKEND_URL` si cambiaste el puerto) |
 | Login funciona pero las peticiones devuelven 401 | Cookie `Secure` sin HTTPS, o dominio distinto | Accede siempre por `https://<SITE_DOMAIN>` |
 | Error CORS en el navegador | `SITE_DOMAIN` no coincide con la URL usada | Usa exactamente el dominio configurado |
 | 400 "Invalid Host" | Host no incluido en `AllowedHosts` | Accede por `SITE_DOMAIN` (el compose lo configura) |
