@@ -7,6 +7,7 @@ Esta guía cubre:
 3. [Despliegue en una VM de Azure](#3-despliegue-en-una-vm-de-azure)
 4. [Operación: logs, actualizaciones, backups](#4-operación-del-día-a-día)
 5. [Troubleshooting](#5-troubleshooting)
+6. [Datos de prueba y medición de latencias](#6-datos-de-prueba-y-medición-de-latencias)
 
 ---
 
@@ -34,7 +35,7 @@ Redes Docker: `frontend-backend` (caddy, frontend, backend) y `backend-models` (
 | Archivo | Lo lee | Contenido |
 |---|---|---|
 | `./.env` (raíz) | `docker compose` (interpolación `${...}`) | `NEXT_PUBLIC_*` (build del frontend), `MODELS_API_KEY`, `SITE_DOMAIN`, `HSTS_MAX_AGE` |
-| `backend/.env` | contenedor backend (`env_file`) y `dotnet run` en desarrollo | BD, Supabase URL/JWT/service role, buckets |
+| `backend/.env` | contenedor backend (`env_file`) y `dotnet run` en desarrollo | BD, Supabase URL/JWT/service role, buckets; `PREDICTION_DATA_TABLE_PREFIX` (solo pruebas, vacío en producción) |
 | `frontend/.env` | contenedor frontend (`env_file`) | Variables `NEXT_PUBLIC_*` |
 | `models/.env` | contenedor models (`env_file`) y `uvicorn` local | `GOOGLE_API_KEY` |
 
@@ -434,8 +435,36 @@ docker compose down
 | Login funciona pero las peticiones devuelven 401 | Cookie `Secure` sin HTTPS, o dominio distinto | Accede siempre por `https://<SITE_DOMAIN>` |
 | Error CORS en el navegador | `SITE_DOMAIN` no coincide con la URL usada | Usa exactamente el dominio configurado |
 | 400 "Invalid Host" | Host no incluido en `AllowedHosts` | Accede por `SITE_DOMAIN` (el compose lo configura) |
-| 429 Too Many Requests | Rate limiting (120/min global, 10/min en predicción) | Espera 1 minuto; ajusta límites en `backend/Program.cs` |
+| 429 Too Many Requests | Rate limiting (120/min global, 10/min en predicción, 6/min en exportación CSV) | Espera 1 minuto; ajusta límites en `backend/Program.cs` |
+| 429 "Ya hay una descarga en curso" | Solo se permite una exportación CSV a la vez en el servidor | Espera a que termine la otra descarga |
+| CSV: "el máximo por descarga es 500 000" | La consulta devuelve demasiadas filas | Agrega filtros (fechas, estado, enfermedad…) |
+| CSV abierto en Excel con acentos rotos | Excel no detectó UTF-8 | El archivo ya incluye BOM; usa Datos → Desde texto/CSV y elige UTF-8 |
+| "La predicción expiró o no existe" al guardar | Pasó más de 1 hora o el backend se reinició (los borradores viven en memoria) | Repite la predicción y guárdala |
+| Análisis por Predicción devuelve 0 filas o datos de prueba | `PREDICTION_DATA_TABLE_PREFIX` definido (o vacío sin datos reales) | Revisa `backend/.env`; en producción debe estar vacío (§6) |
 | 502 en `/api/...` justo tras `up` | Backend aún arrancando | Espera al healthcheck (`docker compose ps`) |
 | La predicción tarda y falla | Gemini lento o clave inválida | Revisa `docker compose logs models` y `GOOGLE_API_KEY` |
 | Login/registro redirige mal | URLs de Supabase mal configuradas | Revisa Site URL / Redirect URLs (§3.4) |
 | Disco lleno | Imágenes/capas antiguas | `docker image prune -af` y `docker builder prune -f` |
+
+---
+
+## 6. Datos de prueba y medición de latencias
+
+Para probar la vista **Análisis por Predicción** con volumen (y medir latencias) sin tocar las tablas reales, usa los
+scripts de [`scripts/testing-data/`](../scripts/testing-data), que crean copias con el prefijo `TESTING_`:
+
+1. Ejecuta `01_create_testing_tables.sql` y `02_seed_testing_data.sql` en el SQL Editor de Supabase (o con `psql`).
+   El `02` **borra** el contenido de las tablas `TESTING_` y genera 300 usuarios y 200 000 predicciones sintéticas
+   (ajustable al inicio del script; si el editor agota el tiempo, baja `v_predictions`).
+2. (Opcional) `04_testing_indexes.sql` para comparar latencias con y sin índices.
+3. En `backend/.env` define `PREDICTION_DATA_TABLE_PREFIX=TESTING_` y reinicia el backend
+   (`./docker-up.sh up -d` o `dotnet run`). El arranque registra un aviso con la tabla que se está leyendo.
+4. Entra como administrador a **Análisis por Predicción** (`/data`) y mide cada plantilla; también puedes descargar
+   los CSV.
+5. Al terminar, **deja `PREDICTION_DATA_TABLE_PREFIX` vacío** y reinicia; opcionalmente ejecuta
+   `03_drop_testing_tables.sql`.
+
+Las tablas `TESTING_` se crean con RLS activado (sin políticas) para que la API de datos de Supabase no las exponga.
+El prefijo solo afecta a las consultas de `/api/admin/prediction-data`; el login, los usuarios y el historial siguen
+usando las tablas reales. Detalle de los patrones plantados y tiempos de referencia en
+[analisis-de-datos.md](analisis-de-datos.md#6-datos-de-prueba-y-medición-de-latencias).

@@ -1,7 +1,8 @@
 # Backend — Tsubaki Vision API
 
 ASP.NET Core (.NET 10) API responsable de autenticación, perfiles de usuario,
-historial de predicciones y orquestación hacia el servicio de `models` y
+historial de predicciones, consulta/exportación de datos anonimizados para
+análisis (solo admin) y orquestación hacia el servicio de `models` y
 Supabase (Auth/Storage/DB).
 
 ## Objetivo
@@ -14,23 +15,30 @@ ni con la base de datos: siempre pasa por esta API.
 
 ```text
 backend/
-├── Program.cs                     # Composition root: DI, middleware, pipeline
+├── Program.cs                     # Composition root: DI, middleware, rate limiting, pipeline
 ├── Controllers/                   # Capa HTTP: valida input, delega, mapea códigos de estado
-│   ├── AuthController.cs
-│   ├── PredictionsController.cs
-│   └── ProfileController.cs
+│   ├── AuthController.cs          # login / logout
+│   ├── ProfileController.cs       # perfil propio + administración de usuarios (admin)
+│   ├── PredictionsController.cs   # predecir, guardar, historial, revisión profesional, borrar
+│   └── AdminPredictionDataController.cs  # plantillas de análisis + CSV (admin)
 ├── Services/                      # Reglas de negocio y orquestación (incluye llamadas HTTP a `models`/Supabase)
 │   ├── I*.cs                      # Interfaces (para poder mockear en tests y desacoplar de Controllers)
-│   └── *.cs                       # Implementaciones
+│   ├── *.cs                       # Implementaciones
+│   ├── SymptomCatalog.cs, ZoneCatalog.cs     # Catálogos cerrados validados al recibir datos
+│   ├── PredictionDraftCache.cs    # Resultado de la IA pendiente de guardar (ver "Flujo de predicción")
+│   └── CsvFormat.cs               # Escape CSV y neutralización de fórmulas
 ├── Repository/                    # Acceso a datos vía EF Core
 │   ├── GenericRepository.cs       # CRUD genérico reutilizable
 │   ├── I*.cs                      # Interfaces
-│   └── *.cs                       # Repos concretos (solo lógica de consulta que no sea CRUD puro)
+│   ├── *.cs                       # Repos concretos (solo lógica de consulta que no sea CRUD puro)
+│   ├── PredictionDataRepository.cs  # Consultas de solo lectura para análisis (solo tabla Predictions)
+│   └── PredictionDataOptions.cs   # Prefijo opcional de tabla para pruebas de volumen
 ├── Models/                        # Entidades EF Core + DTOs
 │   ├── *.cs                       # Entidades (mapeadas a tablas)
-│   └── Dtos/<Feature>Dtos/        # DTOs de request/response por feature
+│   └── Dtos/<Feature>Dtos/        # DTOs de request/response por feature (PredictionDtos, PredictionDataDtos, User_ProfileDtos)
 ├── Mapping/                       # Perfiles de AutoMapper (Entidad <-> DTO)
 ├── Data/DbContext.cs              # ApplicationDbContext (EF Core)
+├── Data/mexico-locations.json     # Catálogo INEGI de estados y municipios
 └── Migrations/                    # Migraciones EF Core
 ```
 
@@ -53,6 +61,100 @@ Controller → Service → Repository → DbContext
 - **DTOs + Mapping**: los Controllers/Services nunca exponen entidades EF Core
   directamente al exterior; se mapean a DTOs con AutoMapper (`Mapping/`).
 
+## Endpoints
+
+Todos requieren sesión (JWT de Supabase en cookie HTTP-only), salvo login/logout.
+
+| Método y ruta | Rol | Descripción |
+|---|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout` | — | Inicio y cierre de sesión |
+| `POST /api/auth/sync` | usuario | Crea u obtiene el perfil del usuario autenticado |
+| `GET` / `PUT /api/auth/me` | usuario | Consulta o edita el perfil propio |
+| `POST /api/auth/profile-picture` | usuario | Sube la foto de perfil |
+| `GET /api/auth/all-users` | admin | Lista paginada de usuarios con filtros |
+| `PUT` / `DELETE /api/auth/users/{id}` | admin | Edita o elimina a otro usuario |
+| `POST /api/predictions/predict` | usuario | Genera una predicción (imagen + datos). Límite 10/min |
+| `POST /api/predictions` | usuario | Guarda una predicción generada (recibe `predictionDraftId`) |
+| `GET /api/predictions` | usuario | Historial propio con filtros (`zone`, `skinDisease`, `riskLevel`, `dateFrom`, `dateTo`) |
+| `PATCH /api/predictions/{id}/review` | usuario | Registra la revisión profesional (`{ "isCorrect": true \| false \| null }`) |
+| `DELETE /api/predictions/{id}` | usuario | Elimina una predicción propia (y su imagen) |
+| `GET /api/admin/prediction-data/{template}` | admin | Datos anonimizados paginados (ver [análisis de datos](analisis-de-datos.md)) |
+| `GET /api/admin/prediction-data/{template}/csv` | admin | Descarga CSV de la misma consulta. Límite 6/min |
+
+El rol `admin` se verifica **contra la base de datos** (`UserProfiles.Role`), nunca por un dato enviado por el cliente.
+
+## Flujo de predicción (predecir → guardar)
+
+El resultado de la IA nunca depende de lo que reenvíe el navegador:
+
+1. `POST /api/predictions/predict` (multipart: `file`, `zone`, `symptoms`, `age`, `additionalInfo`). El backend
+   valida `symptoms` (`SymptomCatalog`) y `zone` (`ZoneCatalog`), llama a `models` y guarda el resultado (clase y
+   confianza de la CNN incluidas) en `PredictionDraftCache` junto con el usuario y el SHA-256 de la imagen.
+   Responde `{ predictionDraftId, skinDisease, aiFeedback, percentDangerLevel }`.
+2. `POST /api/predictions` (multipart: `file`, `zone`, `symptoms`, `age`, `state`, `city`, `additionalInfo`,
+   `predictionDraftId`). Valida ubicación (INEGI), síntomas y zona, comprueba que el borrador existe, pertenece al
+   usuario y que la imagen coincide, y guarda tomando `SkinDisease`, `AiFeedback`, `PercentDangerLevel`,
+   `PredictedClass` y `Confidence` **del servidor**. Responde `400` si el borrador expiró o la imagen no coincide.
+
+`PredictionDraftCache` es una `MemoryCache` con vigencia de 1 hora, tope de 5 000 entradas y un solo uso.
+Consecuencias: un reinicio del backend invalida los borradores pendientes (el usuario debe repetir la
+predicción) y, con varias réplicas, habría que moverlo a una caché compartida.
+
+## Modelo de datos
+
+**`UserProfiles`**: `UserProfileId`, `Email`, `Name`, `LastName`, `Age`, `ProfilePicture`, `Role` (`user`/`admin`),
+`State`, `City`, `AuthUserId` (único), `CreatedAt`, `UpdatedAt`.
+
+**`Predictions`** (1:N con `UserProfiles`, borrado en cascada):
+
+| Campo | Descripción |
+|---|---|
+| `PredictionId` | Clave |
+| `SkinDisease` | Una de las 5 clases o `FueraDeAlcance` |
+| `PercentDangerLevel` | `decimal(5,4)` entre 0 y 1 (estimación de Gemini) |
+| `AiFeedback`, `AdditionalInfo` | Texto de la IA / notas del usuario |
+| `PredictedClass`, `Confidence` | Clase y confianza de la CNN (`null` en registros anteriores) |
+| `Zone`, `State`, `City` | Zona del cuerpo y ubicación validadas contra catálogos |
+| `Symptoms` | Etiquetas del catálogo separadas por `, ` |
+| `Age` | Edad (0 = no especificada) |
+| `IsCorrect` | `bool?`: revisión profesional (`null` = sin revisión) |
+| `ImageUrl` | Ruta del objeto en Supabase Storage |
+| `UserProfileId`, `CreatedAt`, `UpdatedAt` | Propietario y marcas de tiempo |
+
+## Catálogos validados
+
+Los catálogos viven en el backend **y** en el frontend y deben mantenerse sincronizados:
+
+| Catálogo | Backend | Frontend |
+|---|---|---|
+| Síntomas (26 etiquetas) | `Services/SymptomCatalog.cs` | `lib/symptoms.ts` |
+| Zonas de la piel | `Services/ZoneCatalog.cs` | `SKIN_ZONE_OPTIONS` en `components/analysis-form-card.tsx` |
+| Estados y ciudades (INEGI) | `Data/mexico-locations.json` + `IMexicoLocationService` | `lib/mexico-locations.json` |
+| Clases de enfermedad | (valores que devuelve `models`) | `lib/skin-disease.ts` |
+
+## Análisis de datos y exportación CSV
+
+`AdminPredictionDataController → PredictionDataService → PredictionDataRepository` expone cuatro plantillas
+(`geographic`, `timeseries`, `associations`, `clustering`) con filtros y paginación, y su descarga en CSV. Detalle
+de columnas, filtros, formato y límites en [analisis-de-datos.md](analisis-de-datos.md). Puntos clave:
+
+- El repositorio lee **solo** `Predictions` (nunca `UserProfiles`) y proyecta únicamente columnas no sensibles.
+- La plantilla temporal usa SQL (`date_trunc`, `percentile_cont`); solo concatena fragmentos fijos y todos los
+  valores de usuario van como parámetros.
+- La exportación usa `IAsyncEnumerable` (streaming), máximo 500 000 filas y un semáforo global de una exportación
+  a la vez.
+
+## Rate limiting
+
+Particionado por usuario (o IP si no hay sesión): global 120/min, `predict` 10/min, `export` 6/min. Se ajusta en
+`Program.cs`.
+
+## Variables de entorno relevantes
+
+Ver `backend/.env.example`. Además de las de BD, Supabase y buckets, existe
+`PREDICTION_DATA_TABLE_PREFIX` (vacío por defecto): hace que las consultas de análisis lean `<prefijo>Predictions`
+(p. ej. `TESTING_`) para pruebas de volumen y latencia. **Debe quedar vacío en producción.**
+
 ## Reglas de arquitectura
 
 - Todo endpoint nuevo sigue el flujo `Controller → Service → Repository`; no
@@ -68,6 +170,11 @@ Controller → Service → Repository → DbContext
   generar/actualizar su migración.
 - Timestamps (`CreatedAt`/`UpdatedAt`) se gestionan implementando
   `ITimestampedEntity`, no manualmente en cada Service.
+- Los catálogos (síntomas, zonas, ubicación) se validan en el backend aunque el frontend ya restrinja las opciones;
+  el cliente no es confiable.
+- El resultado de la IA se toma siempre del servidor (`PredictionDraftCache`), no del request de guardado.
+- Los endpoints de administración verifican el rol contra la base de datos en cada petición.
+- Las exportaciones deben ser en streaming, con límite de filas y sin cargar el resultado completo en memoria.
 - Secretos (Supabase service role key, connection strings) solo en
   `appsettings.Development.json` (no versionado) o variables de entorno;
   `appsettings.json` solo contiene configuración no sensible.
@@ -83,5 +190,10 @@ Controller → Service → Repository → DbContext
   configuración de DI; todo se resuelve por constructor injection.
 - ❌ Hardcodear URLs de otros servicios (`models`, Supabase) — deben venir de
   configuración (`appsettings.*.json` / variables de entorno).
+- ❌ Unir `UserProfiles` (ni exponer `ImageUrl`, `AiFeedback` o `AdditionalInfo`) en las consultas de
+  `PredictionData*`: las plantillas de análisis deben seguir siendo anónimas.
+- ❌ Nombrar endpoints, DTOs o textos como resultados clínicos definitivos: el sistema ofrece **predicciones**
+  (usa siempre ese término).
+- ❌ Dejar `PREDICTION_DATA_TABLE_PREFIX` definido en producción.
 - ❌ Commitear `appsettings.Development.json` con secretos reales o el
   directorio `bin/`/`obj/`.

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import tsubakiLogo from "../tsubaki-logo.png";
 import type { UserProfile } from "../context/session-context";
+import { ChatbotWidget } from "../components/chatbot/chatbot-widget";
 
 type UserLayoutProps = {
   user: UserProfile;
@@ -114,6 +115,8 @@ export function UserLayout({ user, onLogout, children }: UserLayoutProps) {
 
         {children}
       </div>
+
+      <ChatbotWidget />
     </main>
   );
 }

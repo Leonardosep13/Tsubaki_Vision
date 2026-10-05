@@ -120,6 +120,14 @@ builder.Services.AddHttpClient<IPredictionService, PredictionService>(client =>
     }
 });
 
+builder.Services.AddHttpClient<IChatService, ChatService>(client =>
+{
+    if (!string.IsNullOrWhiteSpace(modelsApiKey))
+    {
+        client.DefaultRequestHeaders.Add("X-API-Key", modelsApiKey);
+    }
+});
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -194,6 +202,15 @@ builder.Services.AddRateLimiter(options =>
         RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    // /chat llama a Gemini para responder preguntas del asistente virtual.
+    options.AddPolicy("chat", context =>
+        RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));

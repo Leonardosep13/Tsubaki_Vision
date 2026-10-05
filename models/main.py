@@ -2,18 +2,21 @@ import hmac
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import Form
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.services.classifier import KerasImageClassifier
+from app.services.chatbot import TsubakiChatbot
 
 
 settings = Settings.from_env()
 classifier = KerasImageClassifier(settings)
+chatbot = TsubakiChatbot()
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -79,6 +82,41 @@ async def predict(file: UploadFile = File(...), zone: str = Form(""), age: Optio
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Error en prediccion: {exc}") from exc
+
+
+# ── Chatbot ──────────────────────────────────────────────────────────────────
+
+class ChatTurn(BaseModel):
+    role: str = Field(..., pattern="^(user|model)$")
+    text: str
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    history: List[ChatTurn] = Field(default_factory=list, max_length=50)
+    user_role: str = Field(default="user", pattern="^(user|admin)$")
+
+
+class ChatResponse(BaseModel):
+    reply: str
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest):
+    """Genera una respuesta del asistente virtual de Tsubaki Vision."""
+    try:
+        history = [{"role": t.role, "text": t.text} for t in request.history]
+        reply = chatbot.chat(
+            message=request.message,
+            history=history,
+            user_role=request.user_role,
+        )
+        return ChatResponse(reply=reply)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Error en el chatbot: {exc}") from exc
+
 
 if __name__ == "__main__":
     import uvicorn

@@ -13,10 +13,26 @@ imágenes (EfficientNetB3) enriquecida con una explicación en lenguaje natural
   partir de una imagen.
 - Mantener un historial de predicciones por usuario autenticado, asociado a su
   perfil.
+- Reunir datos de calidad (catálogos cerrados, resultado de la IA controlado por el servidor y revisión profesional)
+  que permitan análisis, detección de patrones y minería de datos de forma anónima.
 - Separar claramente responsabilidades entre presentación (`frontend`),
   reglas de negocio/persistencia (`backend`) e inferencia de ML (`models`),
   de forma que cada servicio se pueda desarrollar, testear y desplegar de
   forma independiente.
+
+## Funcionalidades principales
+
+- **Predicción**: el usuario sube una foto y datos básicos (zona del cuerpo, ubicación en México y **síntomas
+  elegidos de un catálogo cerrado**) y recibe una opinión; puede guardarla en su historial.
+- **Historial**: filtros, detalle, descarga en PDF y **revisión profesional** (el usuario indica si la predicción
+  fue correcta según un profesional, lo que da una referencia real para medir la precisión del modelo).
+- **Administración** (rol `admin`): gestión de usuarios y la vista **Análisis por Predicción** con cuatro
+  plantillas anónimas (geográfica, series temporales, reglas de asociación y clustering), con filtros,
+  paginación y **descarga en CSV**.
+- **Calidad de datos en la entrada**: síntomas, zona, ubicación y enfermedad se restringen a valores canónicos, y
+  el backend guarda el resultado de la IA que él mismo recibió (no el que reenvía el navegador).
+- **Datos de prueba**: scripts SQL para llenar tablas `TESTING_*` con 200 000 predicciones sintéticas y medir
+  latencias sin tocar los datos reales.
 
 ## Servicios
 
@@ -24,13 +40,24 @@ Aplicación compuesta por tres servicios independientes:
 
 | Servicio | Tecnología | Puerto | Responsabilidad |
 |---|---|---|---|
-| [`backend`](docs/backend.md) | .NET 10 / ASP.NET Core | 8080 | Auth, perfiles, historial de predicciones, orquestación hacia `models` y Supabase Storage |
-| [`frontend`](docs/frontend.md) | Next.js 15 / npm | 3000 | UI, sesión de usuario, consumo del `backend` |
+| [`backend`](docs/backend.md) | .NET 10 / ASP.NET Core | 8080 | Auth, perfiles, historial de predicciones, revisión profesional, plantillas de análisis y CSV (admin), orquestación hacia `models` y Supabase Storage |
+| [`frontend`](docs/frontend.md) | Next.js 15 / npm | 3000 | UI, sesión de usuario, consumo del `backend`, vista Análisis por Predicción (admin) |
 | [`models`](docs/models.md) | Python 3.12 / FastAPI + TensorFlow | 8000 | Inferencia del clasificador de imágenes + generación de opinión con Gemini |
 
 Cada servicio tiene su propio documento en [`docs/`](docs/) con su estructura
 de carpetas, reglas de arquitectura y prohibiciones específicas. Este README
 cubre solo lo común al repositorio completo.
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [`docs/backend.md`](docs/backend.md) | Arquitectura, endpoints, flujo de predicción, modelo de datos, catálogos, rate limiting |
+| [`docs/frontend.md`](docs/frontend.md) | Rutas, formulario de predicción, revisión profesional, vista de análisis |
+| [`docs/models.md`](docs/models.md) | Servicio de inferencia: endpoint `/predict`, normalización de la enfermedad, configuración |
+| [`docs/analisis-de-datos.md`](docs/analisis-de-datos.md) | Plantillas de análisis, patrones que permite encontrar cada una, API y CSV, datos de prueba |
+| [`docs/setup-y-despliegue.md`](docs/setup-y-despliegue.md) | Desarrollo local, Docker, despliegue en Azure, operación, troubleshooting y datos de prueba |
+| [`scripts/testing-data/`](scripts/testing-data) | Scripts SQL para crear y llenar las tablas `TESTING_*` |
 
 ## Arquitectura general
 
@@ -59,6 +86,12 @@ flowchart LR
   (p. ej. `PredictionRequestDto` en `backend` ↔ `predictions.ts` en
   `frontend`; el body de `/predict` en `models` ↔ lo que arma
   `PredictionService.cs` en `backend`).
+- **Catálogos sincronizados**: los catálogos de síntomas, zonas, ubicación y clases de enfermedad existen en el
+  frontend y en el backend (`frontend/lib/symptoms.ts` ↔ `backend/Services/SymptomCatalog.cs`,
+  `SKIN_ZONE_OPTIONS` ↔ `ZoneCatalog.cs`, `mexico-locations.json` en ambos, `CLASS_NAMES` de `models` ↔
+  `frontend/lib/skin-disease.ts`). Un cambio se hace en todos a la vez; el backend siempre valida.
+- **Datos anónimos para análisis**: las plantillas de análisis solo leen la tabla `Predictions` y nunca incluyen
+  datos personales, imágenes ni texto libre.
 - **Secretos fuera del repo**: credenciales, API keys y connection strings
   van en `.env` / `appsettings.*.json` no versionados. Nunca hardcodear
   claves de Supabase, Gemini, etc.
@@ -75,8 +108,27 @@ flowchart LR
   `backend`.
 - ❌ Subir cambios que rompan `docker-up.sh` / `docker-up.ps1` sin probarlos
   con `./docker-up.sh up --build`.
+- ❌ Dejar `PREDICTION_DATA_TABLE_PREFIX` definido en producción (solo para pruebas de volumen).
+- ❌ Ejecutar los scripts de `scripts/testing-data/` esperando que modifiquen datos reales: solo tocan tablas
+  `TESTING_*` (y el script `02` borra su contenido).
 - ❌ Mezclar lógica de negocio en controladores/endpoints (ver reglas
   específicas de cada servicio).
+
+---
+
+## Análisis de datos y datos de prueba
+
+La vista **Análisis por Predicción** (`/data`, solo admin) consulta y descarga en CSV datos anonimizados de las
+predicciones. Plantillas, filtros, formato del CSV, qué patrones permite encontrar cada análisis y sus
+precauciones están en [`docs/analisis-de-datos.md`](docs/analisis-de-datos.md).
+
+Para probarla con volumen sin tocar datos reales:
+
+1. Ejecuta en Supabase, en orden, `scripts/testing-data/01_create_testing_tables.sql` y
+   `02_seed_testing_data.sql` (crea y llena `TESTING_UserProfiles` y `TESTING_Predictions` con 200 000 predicciones
+   sintéticas con patrones plantados).
+2. En `backend/.env` define `PREDICTION_DATA_TABLE_PREFIX=TESTING_` y reinicia el backend.
+3. Cuando termines, deja la variable vacía y, si quieres, ejecuta `03_drop_testing_tables.sql`.
 
 ---
 

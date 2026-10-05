@@ -119,8 +119,13 @@ Clasifica una imagen dermatolágica.
 ```
 
 - `opinion.SkinDisease` es siempre una de las clases del clasificador o `FueraDeAlcance`
-  (cuando Gemini omite la clasificación).
-- `predictedClass` y `confidence` son la salida de la CNN, independiente de la opinión de Gemini.
+  (cuando Gemini omite la clasificación). El prompt se lo exige a Gemini y además el código lo **normaliza**
+  (`_canonical_skin_disease` en `classifier.py`: ignora acentos y mayúsculas; cualquier otro valor pasa a
+  `FueraDeAlcance`), de modo que los datos guardados por el backend sean agrupables para análisis.
+- `predictedClass` y `confidence` son la salida de la CNN, independiente de la opinión de Gemini. El backend los
+  guarda como `PredictedClass` y `Confidence` (ver [análisis de datos](analisis-de-datos.md)).
+- Los textos de la respuesta no deben presentarse como un resultado clínico definitivo: el prompt pide aclarar que
+  es una predicción y que el paciente debe acudir a un especialista.
 
 Nota: para generar la opinion con Gemini necesitas configurar `GEMINI_API_KEY` o `GOOGLE_API_KEY`.
 
@@ -130,6 +135,9 @@ Nota: para generar la opinion con Gemini necesitas configurar `GEMINI_API_KEY` o
 - 2: Lunar
 - 3: Melanoma
 - 4: Sarna
+
+Valor adicional solo en `opinion.SkinDisease`: `FueraDeAlcance` (no es una clase del modelo; indica que la
+condición queda fuera del alcance del clasificador o que la imagen no corresponde).
 
 ## Ejemplo de uso
 
