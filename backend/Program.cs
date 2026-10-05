@@ -99,6 +99,8 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
 builder.Services.AddSingleton<IMexicoLocationService, MexicoLocationService>();
 builder.Services.AddSingleton<IPredictionDraftCache, PredictionDraftCache>();
+builder.Services.AddSingleton<AnalysisSummaryValidator>();
+builder.Services.AddSingleton<AnalysisExplanationCache>();
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<IPredictionRepository, PredictionRepository>();
@@ -126,6 +128,17 @@ builder.Services.AddHttpClient<IChatService, ChatService>(client =>
     {
         client.DefaultRequestHeaders.Add("X-API-Key", modelsApiKey);
     }
+});
+
+builder.Services.AddHttpClient<IAnalysisService, AnalysisService>(client =>
+{
+    if (!string.IsNullOrWhiteSpace(modelsApiKey))
+    {
+        client.DefaultRequestHeaders.Add("X-API-Key", modelsApiKey);
+    }
+
+    // Menor que el response_header_timeout de Caddy (90 s) para responder con un error propio.
+    client.Timeout = TimeSpan.FromSeconds(75);
 });
 
 builder.Services.AddSwaggerGen(options =>
@@ -202,6 +215,15 @@ builder.Services.AddRateLimiter(options =>
         RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    // /api/admin/analysis/explain llama a Gemini: limite estricto por usuario.
+    options.AddPolicy("explain", context =>
+        RateLimitPartition.GetFixedWindowLimiter(RateLimitKey(context), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));

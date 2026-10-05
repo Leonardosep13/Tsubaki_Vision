@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DataPage } from "../pages/data-page";
 
 export const metadata: Metadata = {
-  title: "Análisis por Predicción | Tsubaki Vision",
+  title: "Consulta de predicciones | Tsubaki Vision",
   description: "Consulta y descarga de datos anonimizados de las predicciones.",
 };
 

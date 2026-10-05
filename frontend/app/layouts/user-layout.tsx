@@ -36,14 +36,15 @@ function TsubakiLogo() {
 }
 
 const NAV_LINKS = [
-  { href: "/dashboard", label: "Análisis" },
+  { href: "/dashboard", label: "Predicción" },
   { href: "/history", label: "Historial" },
   { href: "/profile", label: "Perfil" },
 ] as const;
 
 const ADMIN_NAV_LINKS = [
   { href: "/users", label: "Usuarios" },
-  { href: "/data", label: "Análisis por Predicción" },
+  { href: "/data", label: "Consulta de predicciones" },
+  { href: "/analysis", label: "Dashboard" },
 ] as const;
 
 export function UserLayout({ user, onLogout, children }: UserLayoutProps) {

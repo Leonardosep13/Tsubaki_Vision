@@ -37,10 +37,16 @@ export function ImageCropModal({
       const mimeType = fileName.toLowerCase().endsWith(".png")
         ? "image/png"
         : "image/jpeg";
+      // El recorte siempre produce PNG o JPEG: el nombre debe coincidir con ese formato (p. ej. un .webp
+      // saldría como JPEG y el servicio de predicción rechaza una extensión que no corresponde).
+      const extension = mimeType === "image/png" ? "png" : "jpg";
+      const outputName = /\.(png|jpe?g)$/i.test(fileName)
+        ? fileName
+        : `${fileName.replace(/\.[^./\\]+$/, "")}.${extension}`;
       const file = await getCroppedImageFile(
         imageSrc,
         croppedAreaPixels,
-        fileName,
+        outputName,
         mimeType,
       );
       onConfirm(file);

@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using backend.Models.Dtos;
 using backend.Models.Dtos.PredictionDataDtos;
 using backend.Repository;
@@ -9,21 +11,26 @@ namespace backend.Services
     {
         public const int MaxExportRows = 500_000;
 
-        public static readonly string[] Templates = { "geographic", "timeseries", "associations", "clustering" };
+        public static readonly string[] Templates = { "geographic", "timeseries", "symptoms", "quality", "ageprofile" };
 
         private static readonly string[] GeographicHeaders = { "state", "city", "zone", "skin_disease", "cases", "reviewed", "confirmed", "avg_danger", "max_danger" };
         private static readonly string[] TimeSeriesHeaders = { "period_start", "state", "skin_disease", "cases", "reviewed", "confirmed", "avg_danger", "max_danger", "p95_danger" };
-        private static readonly string[] AssociationHeaders = { "case_id", "age_group", "zone", "skin_disease", "symptoms" };
-        private static readonly string[] ClusteringHeaders = { "case_id", "age", "state", "city", "zone", "skin_disease", "percent_danger_level", "confidence", "is_correct" };
+        private static readonly string[] SymptomHeaders = { "symptom", "skin_disease", "cases", "symptom_cases", "disease_cases", "total_cases" };
+        private static readonly string[] QualityHeaders = { "period_start", "skin_disease", "confidence_bin", "cases", "with_cnn", "cnn_agrees", "reviewed", "confirmed" };
+        private static readonly string[] AgeProfileHeaders = { "age_group", "skin_disease", "cases", "avg_danger", "high_risk_cases", "reviewed", "confirmed" };
 
-        // Los sintomas se unen con "|" para poder separarlos sin ambiguedad (las etiquetas pueden llevar comas).
-        private const string SymptomSeparator = "|";
+        public const string PackageCsvEntry = "datos.csv";
+        public const string PackageMetadataEntry = "metadata.json";
+
+        private static readonly JsonSerializerOptions MetadataJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
         private readonly IPredictionDataRepository _repository;
+        private readonly PredictionDataOptions _options;
 
-        public PredictionDataService(IPredictionDataRepository repository)
+        public PredictionDataService(IPredictionDataRepository repository, PredictionDataOptions options)
         {
             _repository = repository;
+            _options = options;
         }
 
         public async Task<PagedResultDto<GeographicRowDto>> GetGeographicAsync(PredictionDataFilterDto filter)
@@ -44,22 +51,27 @@ namespace backend.Services
             return ToPage(items, page, pageSize, total);
         }
 
-        public async Task<PagedResultDto<AssociationRowDto>> GetAssociationsAsync(PredictionDataFilterDto filter)
+        public async Task<PagedResultDto<SymptomRowDto>> GetSymptomsAsync(PredictionDataFilterDto filter)
         {
             (int page, int pageSize) = Paging(filter);
-            (List<AssociationSourceRow> rows, int total) = await _repository.GetAssociationSourceAsync(Sanitize(filter), page, pageSize);
-
-            List<AssociationRowDto> items = rows.Select(ToDto).ToList();
-
+            (List<SymptomRowDto> items, int total) = await _repository.GetSymptomsAsync(Sanitize(filter), page, pageSize);
             return ToPage(items, page, pageSize, total);
         }
 
-        public async Task<PagedResultDto<ClusteringRowDto>> GetClusteringAsync(PredictionDataFilterDto filter)
+        public async Task<PagedResultDto<QualityRowDto>> GetQualityAsync(PredictionDataFilterDto filter)
         {
             (int page, int pageSize) = Paging(filter);
-            (List<ClusteringSourceRow> rows, int total) = await _repository.GetClusteringSourceAsync(Sanitize(filter), page, pageSize);
+            string granularity = string.IsNullOrWhiteSpace(filter.Granularity) ? "month" : filter.Granularity;
+            (List<QualityRowDto> items, int total) = await _repository.GetQualityAsync(Sanitize(filter), granularity, page, pageSize);
+            return ToPage(items, page, pageSize, total);
+        }
 
-            List<ClusteringRowDto> items = rows.Select(ToDto).ToList();
+        public async Task<PagedResultDto<AgeProfileRowDto>> GetAgeProfileAsync(PredictionDataFilterDto filter)
+        {
+            (int page, int pageSize) = Paging(filter);
+            (List<AgeProfileRowDto> items, int total) = await _repository.GetAgeProfileAsync(Sanitize(filter), page, pageSize);
+            foreach (AgeProfileRowDto item in items)
+                item.AvgDanger = Math.Round(item.AvgDanger, 4);
 
             return ToPage(items, page, pageSize, total);
         }
@@ -71,8 +83,9 @@ namespace backend.Services
             {
                 "geographic" => (await GetGeographicAsync(probe)).TotalCount,
                 "timeseries" => (await GetTimeSeriesAsync(probe)).TotalCount,
-                "associations" => (await GetAssociationsAsync(probe)).TotalCount,
-                "clustering" => (await GetClusteringAsync(probe)).TotalCount,
+                "symptoms" => (await GetSymptomsAsync(probe)).TotalCount,
+                "quality" => (await GetQualityAsync(probe)).TotalCount,
+                "ageprofile" => (await GetAgeProfileAsync(probe)).TotalCount,
                 _ => throw new ArgumentOutOfRangeException(nameof(template)),
             };
         }
@@ -103,25 +116,107 @@ namespace backend.Services
                             CsvFormat.Num(r.AvgDanger), CsvFormat.Num(r.MaxDanger), CsvFormat.Num(r.P95Danger),
                         }, cancellationToken);
 
-                case "associations":
-                    return WriteAsync(output, AssociationHeaders,
-                        Map(_repository.StreamAssociationSourceAsync(f), ToDto),
-                        r => new[] { CsvFormat.Num(r.CaseId), r.AgeGroup, r.Zone, r.SkinDisease, string.Join(SymptomSeparator, r.Symptoms) },
-                        cancellationToken);
-
-                case "clustering":
-                    return WriteAsync(output, ClusteringHeaders,
-                        Map(_repository.StreamClusteringSourceAsync(f), ToDto),
+                case "symptoms":
+                    return WriteAsync(output, SymptomHeaders,
+                        _repository.StreamSymptomsAsync(f, cancellationToken),
                         r => new[]
                         {
-                            CsvFormat.Num(r.CaseId), CsvFormat.Num(r.Age), r.State, r.City, r.Zone, r.SkinDisease,
-                            CsvFormat.Num(r.PercentDangerLevel), CsvFormat.Num(r.Confidence), CsvFormat.Bool(r.IsCorrect),
+                            r.Symptom, r.SkinDisease, CsvFormat.Num(r.Cases), CsvFormat.Num(r.SymptomCases),
+                            CsvFormat.Num(r.DiseaseCases), CsvFormat.Num(r.TotalCases),
+                        }, cancellationToken);
+
+                case "quality":
+                    string qualityGranularity = string.IsNullOrWhiteSpace(f.Granularity) ? "month" : f.Granularity;
+                    return WriteAsync(output, QualityHeaders,
+                        _repository.StreamQualityAsync(f, qualityGranularity, cancellationToken),
+                        r => new[]
+                        {
+                            r.PeriodStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), r.SkinDisease, r.ConfidenceBin,
+                            CsvFormat.Num(r.Cases), CsvFormat.Num(r.WithCnn), CsvFormat.Num(r.CnnAgrees),
+                            CsvFormat.Num(r.Reviewed), CsvFormat.Num(r.Confirmed),
+                        }, cancellationToken);
+
+                case "ageprofile":
+                    return WriteAsync(output, AgeProfileHeaders,
+                        Map(_repository.StreamAgeProfileAsync(f, cancellationToken), r => { r.AvgDanger = Math.Round(r.AvgDanger, 4); return r; }),
+                        r => new[]
+                        {
+                            r.AgeGroup, r.SkinDisease, CsvFormat.Num(r.Cases), CsvFormat.Num(r.AvgDanger),
+                            CsvFormat.Num(r.HighRiskCases), CsvFormat.Num(r.Reviewed), CsvFormat.Num(r.Confirmed),
                         }, cancellationToken);
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(template));
             }
         }
+
+        public async Task<int> WriteExportPackageAsync(string template, PredictionDataFilterDto filter, Stream output, CancellationToken cancellationToken)
+        {
+            // El ZIP se arma en memoria (comprimido pesa unos MB aun con el tope de filas) porque cerrar cada
+            // entrada de ZipArchive escribe de forma sincrona sobre el destino, y Kestrel lo rechaza en la
+            // respuesta HTTP. Despues se copia a la respuesta con E/S asincrona.
+            using MemoryStream buffer = new();
+            int rows;
+
+            await using (ZipArchive zip = await ZipArchive.CreateAsync(buffer, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken))
+            {
+                ZipArchiveEntry csvEntry = zip.CreateEntry(PackageCsvEntry, CompressionLevel.Fastest);
+                await using (Stream csvStream = await csvEntry.OpenAsync(cancellationToken))
+                {
+                    rows = await WriteCsvAsync(template, filter, csvStream, cancellationToken);
+                }
+
+                // Se escribe al final para registrar el numero real de filas exportadas.
+                ZipArchiveEntry metadataEntry = zip.CreateEntry(PackageMetadataEntry, CompressionLevel.Optimal);
+                await using (Stream metadataStream = await metadataEntry.OpenAsync(cancellationToken))
+                {
+                    await JsonSerializer.SerializeAsync(metadataStream, BuildMetadata(template, filter, rows), MetadataJson, cancellationToken);
+                }
+            }
+
+            buffer.Position = 0;
+            await buffer.CopyToAsync(output, cancellationToken);
+            return rows;
+        }
+
+        private ExportMetadataDto BuildMetadata(string template, PredictionDataFilterDto filter, int rows)
+        {
+            bool aggregate = template is "geographic" or "timeseries" or "symptoms" or "quality" or "ageprofile";
+
+            return new ExportMetadataDto
+            {
+                Template = template,
+                GeneratedAtUtc = DateTime.UtcNow,
+                RowCount = rows,
+                DataSource = _options.IsOverridden ? "testing" : "real",
+                CsvFile = PackageCsvEntry,
+                Columns = HeadersFor(template),
+                Filters = new ExportFiltersDto
+                {
+                    DateFrom = filter.DateFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    DateTo = filter.DateTo?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    State = NullIfBlank(filter.State),
+                    City = NullIfBlank(filter.City),
+                    Zone = NullIfBlank(filter.Zone),
+                    SkinDisease = NullIfBlank(filter.SkinDisease),
+                    Review = NullIfBlank(filter.Review),
+                    MinCases = aggregate ? Math.Max(filter.MinCases, 1) : null,
+                    Granularity = template is "timeseries" or "quality" ? (NullIfBlank(filter.Granularity) ?? "month") : null,
+                },
+            };
+        }
+
+        private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        private static string[] HeadersFor(string template) => template switch
+        {
+            "geographic" => GeographicHeaders,
+            "timeseries" => TimeSeriesHeaders,
+            "symptoms" => SymptomHeaders,
+            "quality" => QualityHeaders,
+            "ageprofile" => AgeProfileHeaders,
+            _ => throw new ArgumentOutOfRangeException(nameof(template)),
+        };
 
         private static async Task<int> WriteAsync<T>(Stream output, string[] headers, IAsyncEnumerable<T> rows, Func<T, string?[]> toCells, CancellationToken cancellationToken)
         {
@@ -152,40 +247,6 @@ namespace backend.Services
                 yield return map(item);
             }
         }
-
-        private static AssociationRowDto ToDto(AssociationSourceRow r) => new()
-        {
-            CaseId = r.CaseId,
-            AgeGroup = AgeGroup(r.Age),
-            Zone = r.Zone,
-            SkinDisease = r.SkinDisease,
-            // Registros anteriores al catalogo pueden traer texto libre: se separan tal cual.
-            Symptoms = r.Symptoms.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
-        };
-
-        private static ClusteringRowDto ToDto(ClusteringSourceRow r) => new()
-        {
-            CaseId = r.CaseId,
-            Age = r.Age > 0 ? r.Age : null,
-            State = r.State,
-            City = r.City,
-            Zone = r.Zone,
-            SkinDisease = r.SkinDisease,
-            PercentDangerLevel = r.PercentDangerLevel,
-            Confidence = r.Confidence,
-            IsCorrect = r.IsCorrect,
-        };
-
-        /// <summary>Rangos de edad; 0 significa "no especificada" (ver SavePredictionAsync).</summary>
-        private static string? AgeGroup(int age) => age switch
-        {
-            <= 0 => null,
-            < 18 => "0-17",
-            < 30 => "18-29",
-            < 45 => "30-44",
-            < 60 => "45-59",
-            _ => "60+",
-        };
 
         private static (int Page, int PageSize) Paging(PredictionDataFilterDto filter)
             => (Math.Max(filter.Page, 1), Math.Clamp(filter.PageSize, 1, PredictionDataFilterDto.MaxPageSize));

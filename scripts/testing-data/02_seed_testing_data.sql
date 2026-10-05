@@ -11,10 +11,13 @@
 --                 Baja California Sur, Chihuahua); ciudades pequenas con pocos casos.
 --  * Temporal   : volumen creciente en el tiempo; Acne x1.6 de mayo a septiembre;
 --                 riesgo de Melanoma/Carcinoma mayor de junio a agosto.
---  * Asociacion : cada enfermedad con sus sintomas tipicos (35%) y ruido (3%).
---  * Clustering : edad por enfermedad (Acne joven, Carcinoma mayor) y riesgo
+--  * Sintomas   : cada enfermedad con sus sintomas tipicos (35%) y ruido (3%).
+--  * Edad       : edad por enfermedad (Acne joven, Carcinoma mayor) y riesgo
 --                 correlacionado con la enfermedad.
---  * Revision   : ~10-15% con IsCorrect; la precision varia por enfermedad.
+--  * Revision   : ~10-15% con IsCorrect; la precision varia por enfermedad y SUBE con la confianza
+--                 de la CNN (plantilla "Calidad del modelo": calibracion).
+--  * Sintomas   : cada enfermedad con sus sintomas tipicos (plantilla "Sintomas x enfermedad").
+--  * Edad       : edad media por enfermedad (plantilla "Perfil de edad").
 --  * Casos borde: edad 0 (3%), sin sintomas (8%), sintomas en texto libre antiguo (2%),
 --                 FueraDeAlcance, PredictedClass/Confidence nulos (8%).
 -- Las etiquetas de sintomas deben coincidir con backend/Services/SymptomCatalog.cs.
@@ -224,6 +227,13 @@ BEGIN
                     ELSE (ARRAY['Acne', 'CarcinomasEpidermicos', 'Lunar', 'Melanoma', 'Sarna'])[1 + floor(s.r_cnn_class * 5)::int]
                END AS predicted_class
         FROM shaped s
+    ),
+    cnn AS MATERIALIZED (
+        SELECT sc.*,
+               CASE WHEN sc.predicted_class IS NULL THEN NULL
+                    WHEN sc.predicted_class = sc.disease THEN round(least(0.9999, 0.55 + 0.44 * power(sc.r_conf, 0.6))::numeric, 4)
+                    ELSE round((0.35 + 0.35 * sc.r_conf)::numeric, 4) END AS conf
+        FROM scored sc
     )
     SELECT sc.disease, 'seed/placeholder.jpg', 'Dato sintético para pruebas.', sc.danger, sc.zone, sc.state, sc.city,
            CASE WHEN sc.r_empty_sym < 0.08 THEN ''
@@ -235,12 +245,11 @@ BEGIN
            sc.user_id,
            -- Mas probable que revisen los casos de mayor riesgo y los que ya tienen tiempo.
            CASE WHEN sc.r_rev < (0.05 + 0.25 * sc.danger) * CASE WHEN sc.created_at > v_end - interval '30 days' THEN 0.2 ELSE 1 END
-                THEN sc.r_cor < sc.accuracy END,
+                -- La probabilidad de acierto sube con la confianza de la CNN (calibracion plantada).
+                THEN sc.r_cor < least(0.97, greatest(0.05, sc.accuracy + CASE WHEN sc.conf IS NULL THEN 0 ELSE 0.5 * (sc.conf - 0.7) END)) END,
            sc.predicted_class,
-           CASE WHEN sc.predicted_class IS NULL THEN NULL
-                WHEN sc.predicted_class = sc.disease THEN round(least(0.9999, 0.55 + 0.44 * power(sc.r_conf, 0.6))::numeric, 4)
-                ELSE round((0.35 + 0.35 * sc.r_conf)::numeric, 4) END
-    FROM scored sc;
+           sc.conf
+    FROM cnn sc;
 
     -- La revision ocurre despues de la prediccion.
     UPDATE "TESTING_Predictions"

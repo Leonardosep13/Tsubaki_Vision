@@ -436,11 +436,14 @@ docker compose down
 | Error CORS en el navegador | `SITE_DOMAIN` no coincide con la URL usada | Usa exactamente el dominio configurado |
 | 400 "Invalid Host" | Host no incluido en `AllowedHosts` | Accede por `SITE_DOMAIN` (el compose lo configura) |
 | 429 Too Many Requests | Rate limiting (120/min global, 10/min en predicción, 6/min en exportación CSV) | Espera 1 minuto; ajusta límites en `backend/Program.cs` |
+| 429 al pulsar "Explicar con IA" (análisis o comparación) | Límite de 5 explicaciones por minuto por usuario (compartido) | Espera 1 minuto; las explicaciones idénticas se reutilizan de la caché |
+| "El servicio de analisis..." (503) al explicar | `models` caído, sin `GOOGLE_API_KEY`, o Gemini tardó más de 75 s | Revisa `docker compose logs models` y `GOOGLE_API_KEY` |
+| "El resumen contiene un valor que no pertenece a los catalogos" (400) | El archivo cargado tiene filtros o etiquetas fuera de catálogo (p. ej. editado a mano) | Descarga un paquete nuevo desde la vista de consulta |
 | 429 "Ya hay una descarga en curso" | Solo se permite una exportación CSV a la vez en el servidor | Espera a que termine la otra descarga |
 | CSV: "el máximo por descarga es 500 000" | La consulta devuelve demasiadas filas | Agrega filtros (fechas, estado, enfermedad…) |
 | CSV abierto en Excel con acentos rotos | Excel no detectó UTF-8 | El archivo ya incluye BOM; usa Datos → Desde texto/CSV y elige UTF-8 |
 | "La predicción expiró o no existe" al guardar | Pasó más de 1 hora o el backend se reinició (los borradores viven en memoria) | Repite la predicción y guárdala |
-| Análisis por Predicción devuelve 0 filas o datos de prueba | `PREDICTION_DATA_TABLE_PREFIX` definido (o vacío sin datos reales) | Revisa `backend/.env`; en producción debe estar vacío (§6) |
+| Consulta de predicciones devuelve 0 filas o datos de prueba | `PREDICTION_DATA_TABLE_PREFIX` definido (o vacío sin datos reales) | Revisa `backend/.env`; en producción debe estar vacío (§6) |
 | 502 en `/api/...` justo tras `up` | Backend aún arrancando | Espera al healthcheck (`docker compose ps`) |
 | La predicción tarda y falla | Gemini lento o clave inválida | Revisa `docker compose logs models` y `GOOGLE_API_KEY` |
 | Login/registro redirige mal | URLs de Supabase mal configuradas | Revisa Site URL / Redirect URLs (§3.4) |
@@ -450,7 +453,7 @@ docker compose down
 
 ## 6. Datos de prueba y medición de latencias
 
-Para probar la vista **Análisis por Predicción** con volumen (y medir latencias) sin tocar las tablas reales, usa los
+Para probar la vista **Consulta de predicciones** con volumen (y medir latencias) sin tocar las tablas reales, usa los
 scripts de [`scripts/testing-data/`](../scripts/testing-data), que crean copias con el prefijo `TESTING_`:
 
 1. Ejecuta `01_create_testing_tables.sql` y `02_seed_testing_data.sql` en el SQL Editor de Supabase (o con `psql`).
@@ -459,7 +462,7 @@ scripts de [`scripts/testing-data/`](../scripts/testing-data), que crean copias 
 2. (Opcional) `04_testing_indexes.sql` para comparar latencias con y sin índices.
 3. En `backend/.env` define `PREDICTION_DATA_TABLE_PREFIX=TESTING_` y reinicia el backend
    (`./docker-up.sh up -d` o `dotnet run`). El arranque registra un aviso con la tabla que se está leyendo.
-4. Entra como administrador a **Análisis por Predicción** (`/data`) y mide cada plantilla; también puedes descargar
+4. Entra como administrador a **Consulta de predicciones** (`/data`) y mide cada plantilla; también puedes descargar
    los CSV.
 5. Al terminar, **deja `PREDICTION_DATA_TABLE_PREFIX` vacío** y reinicia; opcionalmente ejecuta
    `03_drop_testing_tables.sql`.

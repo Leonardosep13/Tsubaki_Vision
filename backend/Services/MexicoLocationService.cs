@@ -11,6 +11,7 @@ namespace backend.Services
     public class MexicoLocationService : IMexicoLocationService
     {
         private readonly Dictionary<string, (string Name, Dictionary<string, string> Cities)> _states;
+        private readonly HashSet<string> _allCities;
 
         public MexicoLocationService()
         {
@@ -21,7 +22,13 @@ namespace backend.Services
             _states = raw.ToDictionary(
                 s => Normalize(s.Key),
                 s => (s.Key, s.Value.GroupBy(Normalize).ToDictionary(g => g.Key, g => g.First())));
+
+            _allCities = _states.Values.SelectMany(s => s.Cities.Keys).ToHashSet();
         }
+
+        public bool IsKnownState(string value) => _states.ContainsKey(Normalize(value));
+
+        public bool IsKnownCity(string value) => _allCities.Contains(Normalize(value));
 
         public bool TryNormalize(string? state, string? city, out string normalizedState, out string normalizedCity)
         {

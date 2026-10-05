@@ -13,9 +13,12 @@ namespace backend.Repository
         /// <param name="granularity">"week" o "month" (ya validado).</param>
         Task<(List<TimeSeriesRowDto> Items, int TotalCount)> GetTimeSeriesAsync(PredictionDataFilterDto filter, string granularity, int page, int pageSize);
 
-        Task<(List<AssociationSourceRow> Items, int TotalCount)> GetAssociationSourceAsync(PredictionDataFilterDto filter, int page, int pageSize);
+        Task<(List<SymptomRowDto> Items, int TotalCount)> GetSymptomsAsync(PredictionDataFilterDto filter, int page, int pageSize);
 
-        Task<(List<ClusteringSourceRow> Items, int TotalCount)> GetClusteringSourceAsync(PredictionDataFilterDto filter, int page, int pageSize);
+        /// <param name="granularity">"week" o "month" (ya validado).</param>
+        Task<(List<QualityRowDto> Items, int TotalCount)> GetQualityAsync(PredictionDataFilterDto filter, string granularity, int page, int pageSize);
+
+        Task<(List<AgeProfileRowDto> Items, int TotalCount)> GetAgeProfileAsync(PredictionDataFilterDto filter, int page, int pageSize);
 
         // Variantes en streaming (sin paginar) para exportar: las filas se leen conforme se escriben,
         // por lo que la memoria no crece con el tamano del resultado.
@@ -23,12 +26,10 @@ namespace backend.Repository
 
         IAsyncEnumerable<TimeSeriesRowDto> StreamTimeSeriesAsync(PredictionDataFilterDto filter, string granularity, CancellationToken cancellationToken = default);
 
-        IAsyncEnumerable<AssociationSourceRow> StreamAssociationSourceAsync(PredictionDataFilterDto filter);
+        IAsyncEnumerable<SymptomRowDto> StreamSymptomsAsync(PredictionDataFilterDto filter, CancellationToken cancellationToken = default);
 
-        IAsyncEnumerable<ClusteringSourceRow> StreamClusteringSourceAsync(PredictionDataFilterDto filter);
+        IAsyncEnumerable<QualityRowDto> StreamQualityAsync(PredictionDataFilterDto filter, string granularity, CancellationToken cancellationToken = default);
+
+        IAsyncEnumerable<AgeProfileRowDto> StreamAgeProfileAsync(PredictionDataFilterDto filter, CancellationToken cancellationToken = default);
     }
-
-    public record AssociationSourceRow(int CaseId, int Age, string Zone, string SkinDisease, string Symptoms);
-
-    public record ClusteringSourceRow(int CaseId, int Age, string State, string City, string Zone, string SkinDisease, decimal PercentDangerLevel, decimal? Confidence, bool? IsCorrect);
 }

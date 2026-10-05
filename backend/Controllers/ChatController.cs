@@ -1,4 +1,5 @@
 using backend.Models.Dtos.ChatDtos;
+using backend.Models.Dtos.User_ProfileDtos;
 using backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,11 +14,13 @@ namespace backend.Controllers
     public class ChatController : ControllerBase
     {
         private readonly IChatService _chatService;
+        private readonly IUserProfileService _userProfileService;
         private readonly ILogger<ChatController> _logger;
 
-        public ChatController(IChatService chatService, ILogger<ChatController> logger)
+        public ChatController(IChatService chatService, IUserProfileService userProfileService, ILogger<ChatController> logger)
         {
             _chatService = chatService;
+            _userProfileService = userProfileService;
             _logger = logger;
         }
 
@@ -41,11 +44,10 @@ namespace backend.Controllers
             if (request.History.Count > 50)
                 return BadRequest(new { message = "El historial no puede superar los 50 turnos." });
 
-            // Leer el rol del usuario desde el JWT (claim "role" añadido por Supabase).
-            // Si no existe, se trata como usuario regular.
-            var userRole = User.FindFirstValue("role") ?? "user";
-            // Normalizar: solo "admin" o "user"
-            if (userRole != "admin") userRole = "user";
+            // El rol sale de la base de datos (UserProfiles.Role), igual que en los demás endpoints de
+            // administración. El claim "role" del JWT de Supabase vale "authenticated", no "admin", así que no
+            // sirve. Sin perfil sincronizado se trata como usuario regular.
+            var userRole = await GetUserRoleAsync();
 
             try
             {
@@ -57,6 +59,17 @@ namespace backend.Controllers
                 _logger.LogWarning(ex, "Error al procesar solicitud de chatbot.");
                 return StatusCode(503, new { message = ex.Message });
             }
+        }
+
+        /// <summary>"admin" solo si el perfil del usuario autenticado tiene ese rol en la base de datos; si no, "user".</summary>
+        private async Task<string> GetUserRoleAsync()
+        {
+            string? sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (!Guid.TryParse(sub, out Guid authUserId))
+                return "user";
+
+            UserProfileDto? profile = await _userProfileService.GetProfileByAuthUserIdAsync(authUserId);
+            return profile?.Role == "admin" ? "admin" : "user";
         }
     }
 }

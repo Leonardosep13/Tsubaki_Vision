@@ -1,8 +1,9 @@
 import hmac
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import Form
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
@@ -12,11 +13,13 @@ from pydantic import BaseModel, Field
 from app.config import Settings
 from app.services.classifier import KerasImageClassifier
 from app.services.chatbot import TsubakiChatbot
+from app.services.analysis import AnalysisExplainer, SUPPORTED_TEMPLATES
 
 
 settings = Settings.from_env()
 classifier = KerasImageClassifier(settings)
 chatbot = TsubakiChatbot()
+analysis_explainer = AnalysisExplainer()
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -116,6 +119,61 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Error en el chatbot: {exc}") from exc
+
+
+# ── Análisis (explicaciones con Gemini) ──────────────────────────────────────
+
+# Tope del resumen que acepta el servicio (el backend ya lo valida y limita a 64 KB).
+MAX_SUMMARY_BYTES = 64 * 1024
+
+
+class AnalysisExplainRequest(BaseModel):
+    summary: Dict[str, Any]
+
+
+class AnalysisCompareRequest(BaseModel):
+    comparison: Dict[str, Any]
+
+
+class AnalysisExplainResponse(BaseModel):
+    explanation: str
+    model: str
+
+
+@app.post("/analysis/explain", response_model=AnalysisExplainResponse)
+async def analysis_explain(request: AnalysisExplainRequest):
+    """Explica con Gemini los patrones de un resumen agregado (nunca recibe filas ni archivos)."""
+    if request.summary.get("template") not in SUPPORTED_TEMPLATES:
+        raise HTTPException(status_code=422, detail="Plantilla no soportada para explicar.")
+
+    if len(json.dumps(request.summary, ensure_ascii=False).encode("utf-8")) > MAX_SUMMARY_BYTES:
+        raise HTTPException(status_code=413, detail="El resumen supera el tamaño máximo permitido.")
+
+    try:
+        return AnalysisExplainResponse(**await analysis_explainer.explain(request.summary))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error("Error al explicar el análisis: %s", exc)
+        raise HTTPException(status_code=502, detail="No se pudo generar la explicación.") from exc
+
+
+@app.post("/analysis/compare", response_model=AnalysisExplainResponse)
+async def analysis_compare(request: AnalysisCompareRequest):
+    """Explica con Gemini las discrepancias de una comparación ya calculada de dos análisis (solo agregados)."""
+    if request.comparison.get("template") not in SUPPORTED_TEMPLATES:
+        raise HTTPException(status_code=422, detail="Plantilla no soportada para comparar.")
+
+    if len(json.dumps(request.comparison, ensure_ascii=False).encode("utf-8")) > MAX_SUMMARY_BYTES:
+        raise HTTPException(status_code=413, detail="La comparación supera el tamaño máximo permitido.")
+
+    try:
+        return AnalysisExplainResponse(**await analysis_explainer.compare(request.comparison))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error("Error al explicar la comparación: %s", exc)
+        raise HTTPException(status_code=502, detail="No se pudo generar la explicación.") from exc
 
 
 if __name__ == "__main__":

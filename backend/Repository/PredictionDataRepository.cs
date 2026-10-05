@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
 {
-    public class PredictionDataRepository : IPredictionDataRepository
+    public partial class PredictionDataRepository : IPredictionDataRepository
     {
         private readonly ApplicationDbContext _db;
         private readonly PredictionDataOptions _options;
@@ -110,32 +110,9 @@ namespace backend.Repository
             };
 
             List<object> args = new();
-            StringBuilder where = new("WHERE 1 = 1");
+            string where = BuildWhere(filter, args);
 
-            void AddCondition(string sql, object value)
-            {
-                args.Add(value);
-                where.Append(" AND ").Append(sql.Replace("@p", "{" + (args.Count - 1) + "}"));
-            }
-
-            if (filter.DateFrom is { } from)
-                AddCondition("\"CreatedAt\" >= @p", UtcStartOfDay(from));
-            if (filter.DateTo is { } to)
-                AddCondition("\"CreatedAt\" < @p", UtcStartOfDay(to).AddDays(1));
-            if (!string.IsNullOrWhiteSpace(filter.State))
-                AddCondition("\"State\" = @p", filter.State);
-            if (!string.IsNullOrWhiteSpace(filter.City))
-                AddCondition("\"City\" = @p", filter.City);
-            if (!string.IsNullOrWhiteSpace(filter.Zone))
-                AddCondition("\"Zone\" = @p", filter.Zone);
-            if (!string.IsNullOrWhiteSpace(filter.SkinDisease))
-                AddCondition("\"SkinDisease\" = @p", filter.SkinDisease);
-            string? reviewSql = ReviewSql(filter.Review);
-            if (reviewSql is not null)
-                where.Append(" AND ").Append(reviewSql);
-
-            args.Add(filter.MinCases);
-            string minCasesPlaceholder = "{" + (args.Count - 1) + "}";
+            string minCasesPlaceholder = AddArg(args, filter.MinCases);
 
             string grouped = $"""
                 SELECT date_trunc('{unit}', "CreatedAt" AT TIME ZONE 'UTC') AS "Period",
@@ -154,44 +131,6 @@ namespace backend.Repository
 
             return (grouped, args.ToArray());
         }
-
-        public async Task<(List<AssociationSourceRow> Items, int TotalCount)> GetAssociationSourceAsync(PredictionDataFilterDto filter, int page, int pageSize)
-        {
-            IQueryable<AssociationSourceRow> query = AssociationQuery(filter);
-
-            int total = await query.CountAsync();
-            List<AssociationSourceRow> items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-
-            return (items, total);
-        }
-
-        public IAsyncEnumerable<AssociationSourceRow> StreamAssociationSourceAsync(PredictionDataFilterDto filter)
-            => AssociationQuery(filter).AsAsyncEnumerable();
-
-        public async Task<(List<ClusteringSourceRow> Items, int TotalCount)> GetClusteringSourceAsync(PredictionDataFilterDto filter, int page, int pageSize)
-        {
-            IQueryable<ClusteringSourceRow> query = ClusteringQuery(filter);
-
-            int total = await query.CountAsync();
-            List<ClusteringSourceRow> items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-
-            return (items, total);
-        }
-
-        public IAsyncEnumerable<ClusteringSourceRow> StreamClusteringSourceAsync(PredictionDataFilterDto filter)
-            => ClusteringQuery(filter).AsAsyncEnumerable();
-
-        // Sin sintomas no hay nada que asociar.
-        private IQueryable<AssociationSourceRow> AssociationQuery(PredictionDataFilterDto filter)
-            => Filter(filter)
-                .Where(p => p.Symptoms != "")
-                .OrderBy(p => p.PredictionId)
-                .Select(p => new AssociationSourceRow(p.PredictionId, p.Age, p.Zone, p.SkinDisease, p.Symptoms));
-
-        private IQueryable<ClusteringSourceRow> ClusteringQuery(PredictionDataFilterDto filter)
-            => Filter(filter)
-                .OrderBy(p => p.PredictionId)
-                .Select(p => new ClusteringSourceRow(p.PredictionId, p.Age, p.State, p.City, p.Zone, p.SkinDisease, p.PercentDangerLevel, p.Confidence, p.IsCorrect));
 
         private IQueryable<Prediction> Filter(PredictionDataFilterDto filter)
         {
@@ -228,6 +167,40 @@ namespace backend.Repository
                 "refuted" => query.Where(p => p.IsCorrect == false),
                 _ => query,
             };
+        }
+
+        /// <summary>Agrega un valor a los parametros y devuelve su marcador "{n}" para la consulta SQL.</summary>
+        private static string AddArg(List<object> args, object value)
+        {
+            args.Add(value);
+            return "{" + (args.Count - 1) + "}";
+        }
+
+        /// <summary>
+        /// Condiciones WHERE de los filtros comunes para las consultas en SQL. Los valores del usuario viajan
+        /// como parametros (nunca se concatenan).
+        /// </summary>
+        private static string BuildWhere(PredictionDataFilterDto filter, List<object> args)
+        {
+            StringBuilder where = new("WHERE 1 = 1");
+
+            if (filter.DateFrom is { } from)
+                where.Append(" AND \"CreatedAt\" >= ").Append(AddArg(args, UtcStartOfDay(from)));
+            if (filter.DateTo is { } to)
+                where.Append(" AND \"CreatedAt\" < ").Append(AddArg(args, UtcStartOfDay(to).AddDays(1)));
+            if (!string.IsNullOrWhiteSpace(filter.State))
+                where.Append(" AND \"State\" = ").Append(AddArg(args, filter.State));
+            if (!string.IsNullOrWhiteSpace(filter.City))
+                where.Append(" AND \"City\" = ").Append(AddArg(args, filter.City));
+            if (!string.IsNullOrWhiteSpace(filter.Zone))
+                where.Append(" AND \"Zone\" = ").Append(AddArg(args, filter.Zone));
+            if (!string.IsNullOrWhiteSpace(filter.SkinDisease))
+                where.Append(" AND \"SkinDisease\" = ").Append(AddArg(args, filter.SkinDisease));
+            string? reviewSql = ReviewSql(filter.Review);
+            if (reviewSql is not null)
+                where.Append(" AND ").Append(reviewSql);
+
+            return where.ToString();
         }
 
         private static string? ReviewSql(string? review) => review switch

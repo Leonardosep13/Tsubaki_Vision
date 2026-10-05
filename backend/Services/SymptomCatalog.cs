@@ -43,6 +43,9 @@ namespace backend.Services
             "Contacto con personas con síntomas similares",
         };
 
+        /// <summary>Etiquetas canonicas del catalogo (para consultas y validaciones).</summary>
+        public static IReadOnlyList<string> All => Symptoms;
+
         private static readonly Dictionary<string, string> ByName =
             Symptoms.ToDictionary(s => s, StringComparer.OrdinalIgnoreCase);
 

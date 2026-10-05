@@ -12,7 +12,7 @@ namespace backend.Controllers
 {
     /// <summary>
     /// Consulta paginada, solo para administradores, de los datos anonimizados que
-    /// alimentan las plantillas de analisis (geographic, timeseries, associations, clustering).
+    /// alimentan las plantillas de analisis (geographic, timeseries, symptoms, quality, ageprofile).
     /// </summary>
     [ApiController]
     [Route("api/admin/prediction-data")]
@@ -52,10 +52,14 @@ namespace backend.Controllers
                     return Ok(await _dataService.GetGeographicAsync(filter));
                 case "timeseries":
                     return Ok(await _dataService.GetTimeSeriesAsync(filter));
-                case "associations":
-                    return Ok(await _dataService.GetAssociationsAsync(filter));
+                case "symptoms":
+                    return Ok(await _dataService.GetSymptomsAsync(filter));
+                case "quality":
+                    return Ok(await _dataService.GetQualityAsync(filter));
+                case "ageprofile":
+                    return Ok(await _dataService.GetAgeProfileAsync(filter));
                 default:
-                    return Ok(await _dataService.GetClusteringAsync(filter));
+                    return NotFound();
             }
         }
 
@@ -64,7 +68,25 @@ namespace backend.Controllers
         /// </summary>
         [HttpGet("{template}/csv")]
         [EnableRateLimiting("export")]
-        public async Task<IActionResult> ExportCsv(string template, [FromQuery] PredictionDataFilterDto filter, CancellationToken cancellationToken)
+        public Task<IActionResult> ExportCsv(string template, [FromQuery] PredictionDataFilterDto filter, CancellationToken cancellationToken)
+            => ExportAsync(template, filter, "text/csv; charset=utf-8", "csv", _dataService.WriteCsvAsync, cancellationToken);
+
+        /// <summary>
+        /// Descarga un paquete .zip con el CSV y un metadata.json con los filtros usados, listo para
+        /// cargarlo en el dashboard de analisis.
+        /// </summary>
+        [HttpGet("{template}/export")]
+        [EnableRateLimiting("export")]
+        public Task<IActionResult> ExportPackage(string template, [FromQuery] PredictionDataFilterDto filter, CancellationToken cancellationToken)
+            => ExportAsync(template, filter, "application/zip", "zip", _dataService.WriteExportPackageAsync, cancellationToken);
+
+        private async Task<IActionResult> ExportAsync(
+            string template,
+            PredictionDataFilterDto filter,
+            string contentType,
+            string extension,
+            Func<string, PredictionDataFilterDto, Stream, CancellationToken, Task<int>> write,
+            CancellationToken cancellationToken)
         {
             (UserProfileDto? admin, IActionResult? error) = await ValidateRequestAsync(template, filter);
             if (admin is null)
@@ -87,22 +109,25 @@ namespace backend.Controllers
                     });
                 }
 
-                Response.ContentType = "text/csv; charset=utf-8";
-                Response.Headers.ContentDisposition = $"attachment; filename=\"prediccion_{template}_{DateTime.UtcNow:yyyyMMdd}.csv\"";
+                Response.ContentType = contentType;
+                Response.Headers.ContentDisposition = $"attachment; filename=\"prediccion_{template}_{DateTime.UtcNow:yyyyMMdd}.{extension}\"";
                 Response.Headers.CacheControl = "no-store";
 
-                int rows = await _dataService.WriteCsvAsync(template, filter, Response.Body, cancellationToken);
+                // Envia los encabezados ya: armar el archivo puede tardar y el proxy espera la respuesta.
+                await Response.StartAsync(cancellationToken);
+
+                int rows = await write(template, filter, Response.Body, cancellationToken);
 
                 _logger.LogInformation(
-                    "Exportacion CSV: admin {AdminId}, plantilla {Template}, {Rows} filas, filtros {Filters}",
-                    admin.UserProfileId, template, rows, JsonSerializer.Serialize(filter));
+                    "Exportacion {Format}: admin {AdminId}, plantilla {Template}, {Rows} filas, filtros {Filters}",
+                    extension.ToUpperInvariant(), admin.UserProfileId, template, rows, JsonSerializer.Serialize(filter));
 
                 return new EmptyResult();
             }
             catch (OperationCanceledException)
             {
                 // El cliente cancelo la descarga; ya no hay a quien responder.
-                _logger.LogInformation("Exportacion CSV cancelada: admin {AdminId}, plantilla {Template}", admin.UserProfileId, template);
+                _logger.LogInformation("Exportacion {Format} cancelada: admin {AdminId}, plantilla {Template}", extension.ToUpperInvariant(), admin.UserProfileId, template);
                 return new EmptyResult();
             }
             finally

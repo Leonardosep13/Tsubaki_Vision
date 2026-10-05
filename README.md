@@ -26,9 +26,16 @@ imágenes (EfficientNetB3) enriquecida con una explicación en lenguaje natural
   elegidos de un catálogo cerrado**) y recibe una opinión; puede guardarla en su historial.
 - **Historial**: filtros, detalle, descarga en PDF y **revisión profesional** (el usuario indica si la predicción
   fue correcta según un profesional, lo que da una referencia real para medir la precisión del modelo).
-- **Administración** (rol `admin`): gestión de usuarios y la vista **Análisis por Predicción** con cuatro
-  plantillas anónimas (geográfica, series temporales, reglas de asociación y clustering), con filtros,
-  paginación y **descarga en CSV**.
+- **Administración** (rol `admin`): gestión de usuarios y la vista **Consulta de predicciones** con cinco
+  plantillas anónimas y agregadas (geográfica, series temporales, síntomas × enfermedad, calidad del modelo y perfil por
+  edad), con filtros,
+  paginación y **descarga en CSV** o en **paquete .zip** (CSV + filtros usados).
+- **Dashboard de Análisis** (admin): carga y valida en el navegador los paquetes descargados y muestra gráficas
+  (geográfico, series temporales, síntomas, calidad del modelo y perfil por edad) con un botón para que **la IA (Gemini) explique los patrones** a partir de un resumen
+  agregado (nunca filas). También permite **comparar dos análisis** de la misma plantilla (las diferencias las calcula el
+  código y Gemini explica las discrepancias, empezando por qué tan comparables son).
+- **Asistente virtual**: un chatbot (Gemini) que responde dudas de uso de la app a partir del **manual de usuario**
+  (`docs/user-manual.md`, con copia en `models/docs/`).
 - **Calidad de datos en la entrada**: síntomas, zona, ubicación y enfermedad se restringen a valores canónicos, y
   el backend guarda el resultado de la IA que él mismo recibió (no el que reenvía el navegador).
 - **Datos de prueba**: scripts SQL para llenar tablas `TESTING_*` con 200 000 predicciones sintéticas y medir
@@ -41,7 +48,7 @@ Aplicación compuesta por tres servicios independientes:
 | Servicio | Tecnología | Puerto | Responsabilidad |
 |---|---|---|---|
 | [`backend`](docs/backend.md) | .NET 10 / ASP.NET Core | 8080 | Auth, perfiles, historial de predicciones, revisión profesional, plantillas de análisis y CSV (admin), orquestación hacia `models` y Supabase Storage |
-| [`frontend`](docs/frontend.md) | Next.js 15 / npm | 3000 | UI, sesión de usuario, consumo del `backend`, vista Análisis por Predicción (admin) |
+| [`frontend`](docs/frontend.md) | Next.js 15 / npm | 3000 | UI, sesión de usuario, consumo del `backend`, vista Consulta de predicciones (admin) |
 | [`models`](docs/models.md) | Python 3.12 / FastAPI + TensorFlow | 8000 | Inferencia del clasificador de imágenes + generación de opinión con Gemini |
 
 Cada servicio tiene su propio documento en [`docs/`](docs/) con su estructura
@@ -54,8 +61,9 @@ cubre solo lo común al repositorio completo.
 |---|---|
 | [`docs/backend.md`](docs/backend.md) | Arquitectura, endpoints, flujo de predicción, modelo de datos, catálogos, rate limiting |
 | [`docs/frontend.md`](docs/frontend.md) | Rutas, formulario de predicción, revisión profesional, vista de análisis |
-| [`docs/models.md`](docs/models.md) | Servicio de inferencia: endpoint `/predict`, normalización de la enfermedad, configuración |
-| [`docs/analisis-de-datos.md`](docs/analisis-de-datos.md) | Plantillas de análisis, patrones que permite encontrar cada una, API y CSV, datos de prueba |
+| [`docs/models.md`](docs/models.md) | Servicio de inferencia: endpoints `/predict`, `/analysis/explain` y `/analysis/compare`, normalización de la enfermedad, configuración |
+| [`docs/analisis-de-datos.md`](docs/analisis-de-datos.md) | Plantillas de análisis, patrones que permite encontrar cada una, API, CSV y paquete .zip, Dashboard de Análisis, datos de prueba |
+| [`docs/user-manual.md`](docs/user-manual.md) | Manual de usuario; **también es la fuente de conocimiento del chatbot** (mantener idéntica la copia `models/docs/user-manual.md`) |
 | [`docs/setup-y-despliegue.md`](docs/setup-y-despliegue.md) | Desarrollo local, Docker, despliegue en Azure, operación, troubleshooting y datos de prueba |
 | [`scripts/testing-data/`](scripts/testing-data) | Scripts SQL para crear y llenar las tablas `TESTING_*` |
 
@@ -90,6 +98,10 @@ flowchart LR
   frontend y en el backend (`frontend/lib/symptoms.ts` ↔ `backend/Services/SymptomCatalog.cs`,
   `SKIN_ZONE_OPTIONS` ↔ `ZoneCatalog.cs`, `mexico-locations.json` en ambos, `CLASS_NAMES` de `models` ↔
   `frontend/lib/skin-disease.ts`). Un cambio se hace en todos a la vez; el backend siempre valida.
+- **Manual de usuario = conocimiento del chatbot**: al agregar o cambiar una función visible para el usuario, actualiza
+  `docs/user-manual.md` y su copia `models/docs/user-manual.md` (deben ser idénticas). El contenido solo para
+  administradores se envuelve entre `<!-- ADMIN:START -->` y `<!-- ADMIN:END -->`: el chatbot lo omite del prompt para
+  usuarios normales (ver [`docs/models.md`](docs/models.md#post-chat)).
 - **Datos anónimos para análisis**: las plantillas de análisis solo leen la tabla `Predictions` y nunca incluyen
   datos personales, imágenes ni texto libre.
 - **Secretos fuera del repo**: credenciales, API keys y connection strings
@@ -118,7 +130,7 @@ flowchart LR
 
 ## Análisis de datos y datos de prueba
 
-La vista **Análisis por Predicción** (`/data`, solo admin) consulta y descarga en CSV datos anonimizados de las
+La vista **Consulta de predicciones** (`/data`, solo admin) consulta y descarga en CSV datos anonimizados de las
 predicciones. Plantillas, filtros, formato del CSV, qué patrones permite encontrar cada análisis y sus
 precauciones están en [`docs/analisis-de-datos.md`](docs/analisis-de-datos.md).
 
