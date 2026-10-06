@@ -10,6 +10,7 @@ import { CustomSelect } from "../components/custom-select";
 import { SKIN_ZONE_OPTIONS } from "../components/analysis-form-card";
 import { predictionsApi, type PredictionHistoryItem } from "../api/predictions";
 import { RISK_LEVEL_LABEL, type RiskLevel } from "../../lib/risk-level";
+import { ApiError, getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 
 const ZONE_FILTER_OPTIONS = [{ value: "", label: "Todas las zonas" }, ...SKIN_ZONE_OPTIONS];
 
@@ -57,8 +58,7 @@ export function HistoryPage() {
           dateTo: filters.dateTo || undefined,
         });
         if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
+          const msg = await getApiErrorMessage(res);
           if (!cancelled) setErrorMessage(msg);
           return;
         }
@@ -67,11 +67,7 @@ export function HistoryPage() {
         if (!cancelled) setItems(data);
       } catch (err) {
         if (!cancelled) {
-          setErrorMessage(
-            err instanceof Error
-              ? err.message
-              : "No se pudo conectar con el servidor.",
-          );
+          setErrorMessage(getClientErrorMessage(err));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -90,9 +86,7 @@ export function HistoryPage() {
   async function handleDeletePrediction(predictionId: number) {
     const res = await predictionsApi.delete(predictionId);
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
-      throw new Error(msg);
+      throw new ApiError(await getApiErrorMessage(res));
     }
     setItems((current) => current.filter((item) => item.predictionId !== predictionId));
   }
@@ -100,9 +94,7 @@ export function HistoryPage() {
   async function handleReviewPrediction(predictionId: number, isCorrect: boolean | null) {
     const res = await predictionsApi.updateReview(predictionId, isCorrect);
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
-      throw new Error(msg);
+      throw new ApiError(await getApiErrorMessage(res));
     }
     setItems((current) =>
       current.map((item) => (item.predictionId === predictionId ? { ...item, isCorrect } : item)),

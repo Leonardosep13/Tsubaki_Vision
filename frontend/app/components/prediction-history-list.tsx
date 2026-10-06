@@ -13,6 +13,7 @@ import {
   RISK_LEVEL_LABEL,
   RISK_LEVEL_TEXT_COLOR,
 } from "../../lib/risk-level";
+import { getClientErrorMessage } from "../api/errors";
 
 type PredictionHistoryListProps = {
   items: PredictionHistoryItem[];
@@ -52,7 +53,7 @@ async function reportDeleteError(err: unknown) {
   await Swal.fire({
     icon: "error",
     title: "No se pudo eliminar",
-    text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
+    text: getClientErrorMessage(err),
     confirmButtonColor: "#E36B52",
   });
 }
@@ -124,7 +125,7 @@ function PredictionDetailModal({ item, onClose, onDelete, onReview }: Prediction
       await Swal.fire({
         icon: "error",
         title: "No se pudo guardar la revisión",
-        text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
+        text: getClientErrorMessage(err),
         confirmButtonColor: "#E36B52",
       });
     } finally {

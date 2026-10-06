@@ -21,6 +21,7 @@ import {
   type SymptomRow,
 } from "../api/prediction-data";
 import type { PagedResult } from "../api/users";
+import { ApiError, getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 import { getCityOptions, MEXICO_STATE_OPTIONS } from "../../lib/mexico-locations";
 import { formatSkinDisease, SKIN_DISEASE_OPTIONS } from "../../lib/skin-disease";
 
@@ -303,8 +304,7 @@ export function DataPage() {
       if (currentRequest !== requestId.current) return;
 
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setErrorMessage((body as { message?: string }).message ?? `Error ${res.status}`);
+        setErrorMessage(await getApiErrorMessage(res));
         return;
       }
 
@@ -312,7 +312,7 @@ export function DataPage() {
       setResult({ template: query.template, data: await res.json() } as ResultState);
     } catch (err) {
       if (currentRequest !== requestId.current) return;
-      setErrorMessage(err instanceof Error ? err.message : "No se pudo conectar con el servidor.");
+      setErrorMessage(getClientErrorMessage(err));
     } finally {
       if (currentRequest === requestId.current) setIsLoading(false);
     }
@@ -334,8 +334,7 @@ export function DataPage() {
       const filters = toQueryFilters(query);
       const res = await (kind === "zip" ? predictionDataApi.exportPackage(filters) : predictionDataApi.exportCsv(filters));
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { message?: string }).message ?? `Error ${res.status}`);
+        throw new ApiError(await getApiErrorMessage(res));
       }
 
       const url = URL.createObjectURL(await res.blob());
@@ -350,7 +349,7 @@ export function DataPage() {
       await Swal.fire({
         icon: "error",
         title: kind === "zip" ? "No se pudo descargar el paquete" : "No se pudo descargar el CSV",
-        text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
+        text: getClientErrorMessage(err),
         confirmButtonColor: "#E36B52",
       });
     } finally {

@@ -9,6 +9,7 @@ import { UserLayout } from "../layouts/user-layout";
 import { ImageCropModal } from "../components/image-crop-modal";
 import { LocationSelect } from "../components/location-select";
 import { authApi } from "../api/auth";
+import { getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 import { isValidMexicoLocation } from "../../lib/mexico-locations";
 
 const ACCEPTED_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -68,18 +69,14 @@ export function ProfilePage() {
       });
 
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
-        setErrorMessage(msg);
+        setErrorMessage(await getApiErrorMessage(res));
         return;
       }
 
       setUser(await res.json());
       setMessage("Perfil actualizado correctamente.");
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
-      );
+      setErrorMessage(getClientErrorMessage(err));
     } finally {
       setIsSaving(false);
     }
@@ -117,18 +114,14 @@ export function ProfilePage() {
     try {
       const res = await authApi.uploadProfilePicture(file);
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
-        setErrorMessage(msg);
+        setErrorMessage(await getApiErrorMessage(res, "No se pudo subir la imagen. Intenta de nuevo más tarde."));
         return;
       }
 
       setUser(await res.json());
       setMessage("Foto de perfil actualizada.");
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
-      );
+      setErrorMessage(getClientErrorMessage(err));
     } finally {
       setIsUploadingPicture(false);
     }

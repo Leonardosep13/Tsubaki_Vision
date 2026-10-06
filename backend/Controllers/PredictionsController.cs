@@ -17,12 +17,14 @@ namespace backend.Controllers
 		private readonly IPredictionService _predictionService;
 		private readonly IUserProfileService _userProfileService;
 		private readonly IMexicoLocationService _locationService;
+		private readonly ILogger<PredictionsController> _logger;
 
-		public PredictionsController(IPredictionService predictionService, IUserProfileService userProfileService, IMexicoLocationService locationService)
+		public PredictionsController(IPredictionService predictionService, IUserProfileService userProfileService, IMexicoLocationService locationService, ILogger<PredictionsController> logger)
 		{
 			_predictionService = predictionService;
 			_userProfileService = userProfileService;
 			_locationService = locationService;
+			_logger = logger;
 		}
 
 		[HttpPost("predict")]
@@ -62,11 +64,13 @@ namespace backend.Controllers
 			}
 			catch (HttpRequestException ex)
 			{
-				return StatusCode(StatusCodes.Status502BadGateway, new { message = "Error al comunicarse con el servicio de prediccion.", detail = ex.Message });
+				_logger.LogError(ex, "Error al comunicarse con el servicio de prediccion.");
+				return StatusCode(StatusCodes.Status502BadGateway, new { message = "Error al comunicarse con el servicio de prediccion. Intenta de nuevo mas tarde." });
 			}
 			catch (InvalidOperationException ex)
 			{
-				return StatusCode(StatusCodes.Status500InternalServerError, new { message = ex.Message });
+				_logger.LogError(ex, "Error al procesar la prediccion.");
+				return StatusCode(StatusCodes.Status500InternalServerError, new { message = "No se pudo procesar la imagen. Intenta de nuevo mas tarde." });
 			}
 		}
 

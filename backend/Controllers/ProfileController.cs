@@ -22,11 +22,13 @@ namespace backend.Controllers
     {
         private readonly IUserProfileService _userProfileService;
         private readonly IMexicoLocationService _locationService;
+        private readonly ILogger<ProfileController> _logger;
 
-        public ProfileController(IUserProfileService userProfileService, IMexicoLocationService locationService)
+        public ProfileController(IUserProfileService userProfileService, IMexicoLocationService locationService, ILogger<ProfileController> logger)
         {
             _userProfileService = userProfileService;
             _locationService = locationService;
+            _logger = logger;
         }
 
         /// <summary>
@@ -118,7 +120,13 @@ namespace backend.Controllers
             }
             catch (ArgumentException ex)
             {
+                // Mensajes de validación controlados (tamaño/formato).
                 return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+            {
+                _logger.LogError(ex, "Error al subir la foto de perfil.");
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = "No se pudo subir la imagen. Intenta de nuevo más tarde." });
             }
         }
 
@@ -187,7 +195,8 @@ namespace backend.Controllers
             }
             catch (InvalidOperationException ex)
             {
-                return StatusCode(StatusCodes.Status502BadGateway, new { message = ex.Message });
+                _logger.LogError(ex, "Error al eliminar el usuario {UserProfileId}.", userProfileId);
+                return StatusCode(StatusCodes.Status502BadGateway, new { message = "No fue posible eliminar la cuenta. Intenta de nuevo más tarde." });
             }
 
             return NoContent();

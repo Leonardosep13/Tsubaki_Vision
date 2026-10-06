@@ -2,6 +2,7 @@ using backend.Repository;
 using backend.Services;
 using backend.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -251,6 +252,26 @@ if (string.Equals(Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"), "true"
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
 }
+
+// Manejador global: cualquier excepción no controlada se registra en el log y el
+// cliente sólo recibe un mensaje genérico (sin stack traces ni detalles internos).
+// Se registra también en Development para que el comportamiento sea igual al de producción.
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var feature = context.Features.Get<IExceptionHandlerFeature>();
+    if (feature?.Error is not null)
+    {
+        app.Logger.LogError(feature.Error, "Excepción no controlada en {Method} {Path}",
+            context.Request.Method, context.Request.Path);
+    }
+
+    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    context.Response.ContentType = "application/json";
+    await context.Response.WriteAsJsonAsync(new
+    {
+        message = "Ocurrió un error inesperado. Intenta de nuevo más tarde."
+    });
+}));
 
 app.UseForwardedHeaders();
 

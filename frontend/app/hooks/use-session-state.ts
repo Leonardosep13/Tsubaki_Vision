@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { authApi, type SyncProfileData } from "../api/auth";
 import { supabase } from "../../lib/supabase";
+import { ApiError } from "../api/errors";
 import type { SessionContextValue, UserProfile } from "../context/session-context";
 
 /**
@@ -60,13 +61,13 @@ export function useSessionState(): SessionContextValue {
     // 1. Backend guarda el token en cookie HTTP-only
     const loginRes = await authApi.login(accessToken);
     if (!loginRes.ok) {
-      throw new Error("No fue posible establecer la sesión.");
+      throw new ApiError("No fue posible establecer la sesión.");
     }
 
     // 2. Sincronizar/crear perfil (la cookie viaja automáticamente)
     const syncRes = await authApi.sync(profileData);
     if (!syncRes.ok) {
-      throw new Error("No fue posible sincronizar el perfil.");
+      throw new ApiError("No fue posible sincronizar el perfil.");
     }
     const profile: UserProfile = await syncRes.json();
 

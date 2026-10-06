@@ -13,6 +13,7 @@ import { isValidMexicoLocation } from "../../lib/mexico-locations";
 import { predictionsApi, type PredictionResult } from "../api/predictions";
 import { formatSkinDisease } from "../../lib/skin-disease";
 import { getRiskLevel, RISK_LEVEL_HEX, RISK_LEVEL_LABEL } from "../../lib/risk-level";
+import { escapeHtml, getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 
 export function DashboardPage() {
   const router = useRouter();
@@ -93,11 +94,11 @@ export function DashboardPage() {
       html: `
         <div style="text-align:left">
           <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Enfermedad detectada</p>
-          <p style="margin:0 0 12px;font-size:18px;font-weight:600;text-transform:capitalize;">${formatSkinDisease(result.skinDisease)}</p>
+          <p style="margin:0 0 12px;font-size:18px;font-weight:600;text-transform:capitalize;">${escapeHtml(formatSkinDisease(result.skinDisease))}</p>
           <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Nivel de riesgo</p>
-          <p style="margin:0 0 12px;font-size:18px;font-weight:600;">${riskPercent}% · <span style="color:${riskHex}">${riskLabel}</span></p>
+          <p style="margin:0 0 12px;font-size:18px;font-weight:600;">${escapeHtml(riskPercent)}% · <span style="color:${escapeHtml(riskHex)}">${escapeHtml(riskLabel)}</span></p>
           <p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#A24D4D;">Feedback del modelo</p>
-          <p style="margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${result.aiFeedback}</p>
+          <p style="margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(result.aiFeedback)}</p>
         </div>
       `,
       showDenyButton: true,
@@ -124,8 +125,7 @@ export function DashboardPage() {
       });
 
       if (!saveRes.ok) {
-        const body = await saveRes.json().catch(() => ({}));
-        const msg = (body as { message?: string }).message ?? `Error ${saveRes.status}`;
+        const msg = await getApiErrorMessage(saveRes);
         await Swal.fire({
           icon: "error",
           title: "No se pudo guardar",
@@ -146,10 +146,7 @@ export function DashboardPage() {
       await Swal.fire({
         icon: "error",
         title: "No se pudo guardar",
-        text:
-          err instanceof Error
-            ? err.message
-            : "No se pudo conectar con el servidor.",
+        text: getClientErrorMessage(err),
         confirmButtonColor: "#E36B52",
       });
     }
@@ -194,8 +191,7 @@ export function DashboardPage() {
       });
 
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
+        const msg = await getApiErrorMessage(res);
         setFormMessage(`Error: ${msg}`);
         return;
       }
@@ -210,11 +206,7 @@ export function DashboardPage() {
         city,
       });
     } catch (err) {
-      setFormMessage(
-        err instanceof Error
-          ? err.message
-          : "No se pudo conectar con el servidor.",
-      );
+      setFormMessage(getClientErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }

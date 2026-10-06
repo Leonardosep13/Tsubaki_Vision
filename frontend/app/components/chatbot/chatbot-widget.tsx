@@ -9,6 +9,7 @@ import {
 } from "react";
 import { chatApi, type ChatTurn } from "../../api/chat";
 import { ChatMessage } from "./chat-message";
+import { getApiErrorMessage, getClientErrorMessage } from "../../api/errors";
 
 const SUGGESTIONS = [
   "¿Cómo hago un análisis?",
@@ -64,9 +65,7 @@ export function ChatbotWidget() {
       const res = await chatApi.sendMessage(trimmed, historyToSend);
 
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const msg = (body as { message?: string }).message ?? `Error ${res.status}`;
-        setError(msg);
+        setError(await getApiErrorMessage(res, "El asistente no está disponible en este momento."));
         return;
       }
 
@@ -74,11 +73,7 @@ export function ChatbotWidget() {
       const modelTurn: ChatTurn = { role: "model", text: data.reply };
       setHistory((prev) => [...prev, modelTurn]);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo conectar con el asistente."
-      );
+      setError(getClientErrorMessage(err, "No se pudo conectar con el asistente."));
     } finally {
       setIsLoading(false);
     }

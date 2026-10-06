@@ -5,6 +5,7 @@ import { CustomSelect } from "./custom-select";
 import { LocationSelect } from "./location-select";
 import { usersApi, type AdminUser } from "../api/users";
 import { isValidMexicoLocation } from "../../lib/mexico-locations";
+import { getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 
 type UserEditModalProps = {
   user: AdminUser;
@@ -69,13 +70,12 @@ export function UserEditModal({ user, isSelf, onClose, onSaved }: UserEditModalP
         role,
       });
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setErrorMessage((body as { message?: string }).message ?? `Error ${res.status}`);
+        setErrorMessage(await getApiErrorMessage(res));
         return;
       }
       onSaved((await res.json()) as AdminUser);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "No se pudo conectar con el servidor.");
+      setErrorMessage(getClientErrorMessage(err));
     } finally {
       setIsSaving(false);
     }

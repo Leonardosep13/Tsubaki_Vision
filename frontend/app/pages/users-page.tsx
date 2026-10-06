@@ -12,6 +12,7 @@ import { Pagination } from "../components/pagination";
 import { UserEditModal } from "../components/user-edit-modal";
 import { usersApi, type AdminUser, type PagedResult } from "../api/users";
 import { MEXICO_STATE_OPTIONS } from "../../lib/mexico-locations";
+import { ApiError, getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 
 const PAGE_SIZE = 10;
 
@@ -106,8 +107,7 @@ export function UsersPage() {
       if (currentRequest !== requestId.current) return;
 
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        setErrorMessage((body as { message?: string }).message ?? `Error ${res.status}`);
+        setErrorMessage(await getApiErrorMessage(res));
         return;
       }
 
@@ -116,9 +116,7 @@ export function UsersPage() {
       setHasSearched(true);
     } catch (err) {
       if (currentRequest !== requestId.current) return;
-      setErrorMessage(
-        err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
-      );
+      setErrorMessage(getClientErrorMessage(err));
     } finally {
       if (currentRequest === requestId.current) setIsLoading(false);
     }
@@ -164,14 +162,13 @@ export function UsersPage() {
     try {
       const res = await usersApi.delete(target.userProfileId);
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { message?: string }).message ?? `Error ${res.status}`);
+        throw new ApiError(await getApiErrorMessage(res));
       }
     } catch (err) {
       await Swal.fire({
         icon: "error",
         title: "No se pudo eliminar",
-        text: err instanceof Error ? err.message : "No se pudo conectar con el servidor.",
+        text: getClientErrorMessage(err),
         confirmButtonColor: "#E36B52",
       });
       return;

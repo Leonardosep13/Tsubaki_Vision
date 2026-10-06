@@ -116,8 +116,9 @@ namespace backend.Services
             using HttpResponseMessage response = await _httpClient.SendAsync(request);
             if (!response.IsSuccessStatusCode)
             {
-                string body = await response.Content.ReadAsStringAsync();
-                throw new InvalidOperationException($"No fue posible subir la imagen a Supabase Storage ({response.StatusCode}): {body}");
+                // No se incluye el cuerpo de la respuesta de Supabase en el mensaje para
+                // evitar filtrar detalles internos si la excepción llegara al cliente.
+                throw new InvalidOperationException($"No fue posible subir la imagen a Supabase Storage ({(int)response.StatusCode}).");
             }
 
             return objectPath;

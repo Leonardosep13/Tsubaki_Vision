@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Explanation } from "../api/analysis";
+import { ApiError, getApiErrorMessage, getClientErrorMessage } from "../api/errors";
 
 /**
  * Botón y resultado de una explicación con Gemini. Sirve para un análisis y para una comparación: recibe el
@@ -30,13 +31,12 @@ export function ExplainPanel({
     try {
       const res = await onExplain();
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { message?: string }).message ?? `Error ${res.status}`);
+        throw new ApiError(await getApiErrorMessage(res));
       }
       setResult((await res.json()) as Explanation);
       setState("done");
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "No se pudo conectar con el servidor.");
+      setErrorMessage(getClientErrorMessage(err));
       setState("error");
     }
   }

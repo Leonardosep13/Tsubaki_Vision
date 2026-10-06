@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../context/session-context";
+import { getClientErrorMessage } from "../api/errors";
 
 export function LoginForm() {
   const router = useRouter();
@@ -33,11 +34,7 @@ export function LoginForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No fue posible conectar con el servidor.",
-      );
+      setError(getClientErrorMessage(err, "No fue posible conectar con el servidor."));
     } finally {
       setLoading(false);
     }
