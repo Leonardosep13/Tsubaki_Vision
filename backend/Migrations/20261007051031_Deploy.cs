@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace backend.Migrations
 {
     /// <inheritdoc />
-    public partial class Initial : Migration
+    public partial class Deploy : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -45,12 +45,15 @@ namespace backend.Migrations
                     ImageUrl = table.Column<string>(type: "text", nullable: false),
                     AiFeedback = table.Column<string>(type: "text", nullable: false),
                     PercentDangerLevel = table.Column<decimal>(type: "numeric(5,4)", nullable: false),
+                    PredictedClass = table.Column<string>(type: "text", nullable: true),
+                    Confidence = table.Column<decimal>(type: "numeric(5,4)", nullable: true),
                     Zone = table.Column<string>(type: "text", nullable: false),
                     State = table.Column<string>(type: "text", nullable: false),
                     City = table.Column<string>(type: "text", nullable: false),
                     Symptoms = table.Column<string>(type: "text", nullable: false),
                     AdditionalInfo = table.Column<string>(type: "text", nullable: false),
                     Age = table.Column<int>(type: "integer", nullable: false),
+                    IsCorrect = table.Column<bool>(type: "boolean", nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UserProfileId = table.Column<int>(type: "integer", nullable: false)
