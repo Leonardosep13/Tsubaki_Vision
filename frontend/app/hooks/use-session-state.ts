@@ -27,6 +27,10 @@ export function useSessionState(): SessionContextValue {
         if (res.ok && !cancelled) {
           const profile: UserProfile = await res.json();
           setUser(profile);
+        } else if (res.status === 404) {
+          // Cookie válida pero sin perfil en la BD: se descarta para volver al login.
+          await authApi.logout().catch(() => undefined);
+          if (!cancelled) setUser(null);
         } else if (res.status !== 401 && !cancelled) {
           setSessionError("El backend no respondió correctamente.");
           setUser(null);
