@@ -98,10 +98,14 @@ builder.Services.AddControllers(options =>
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAutoMapper(typeof(Program).Assembly);
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = Environment.GetEnvironmentVariable("REDIS_CONNECTION") ?? "localhost:6379";
+});
 builder.Services.AddSingleton<IMexicoLocationService, MexicoLocationService>();
-builder.Services.AddSingleton<IPredictionDraftCache, PredictionDraftCache>();
+builder.Services.AddSingleton<IPredictionDraftCache, RedisPredictionDraftCache>();
 builder.Services.AddSingleton<AnalysisSummaryValidator>();
-builder.Services.AddSingleton<AnalysisExplanationCache>();
+builder.Services.AddSingleton<IAnalysisExplanationCache, RedisAnalysisExplanationCache>();
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<IPredictionRepository, PredictionRepository>();

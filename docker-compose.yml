@@ -114,8 +114,12 @@ services:
       AllowedHosts: ${SITE_DOMAIN:-localhost};localhost;tsubaki-backend
       # Aplica las migraciones de EF Core al arrancar (una sola réplica del backend).
       APPLY_MIGRATIONS: "true"
+      # Conexión a Redis para caché distribuida
+      REDIS_CONNECTION: redis:6379
     depends_on:
       models:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5217/health"]
@@ -154,6 +158,24 @@ services:
         limits:
           memory: 4G
           cpus: "2.0"
+
+  # ── Redis (Caché distribuida) ───────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: tsubaki-redis
+    restart: unless-stopped
+    networks:
+      - backend-models
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 volumes:
   caddy_data:

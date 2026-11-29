@@ -12,14 +12,14 @@ namespace backend.Services
         private readonly HttpClient _httpClient;
         private readonly string _fastApiBaseUrl;
         private readonly AnalysisSummaryValidator _validator;
-        private readonly AnalysisExplanationCache _cache;
+        private readonly IAnalysisExplanationCache _cache;
         private readonly ILogger<AnalysisService> _logger;
 
         public AnalysisService(
             HttpClient httpClient,
             IConfiguration configuration,
             AnalysisSummaryValidator validator,
-            AnalysisExplanationCache cache,
+            IAnalysisExplanationCache cache,
             ILogger<AnalysisService> logger)
         {
             _httpClient = httpClient;
@@ -48,7 +48,7 @@ namespace backend.Services
             if (validationError is not null)
                 throw new ArgumentException(validationError);
 
-            string key = AnalysisExplanationCache.KeyFor(kind, payload.GetRawText());
+            string key = IAnalysisExplanationCache.KeyFor(kind, payload.GetRawText());
             if (_cache.TryGet(key, out (string Explanation, string Model) cached))
             {
                 return new ExplanationDto { Explanation = cached.Explanation, Model = cached.Model, Cached = true };
