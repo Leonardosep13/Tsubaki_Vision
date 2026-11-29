@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);MigrationRunner/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);MigrationRunner/**;backend.Tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
