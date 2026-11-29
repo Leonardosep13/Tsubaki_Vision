@@ -251,12 +251,6 @@ if (predictionDataOptions.IsOverridden)
     app.Logger.LogWarning("Las consultas de datos leen la tabla \"{Table}\" en lugar de \"Predictions\".", predictionDataOptions.PredictionsTable);
 }
 
-if (string.Equals(Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"), "true", StringComparison.OrdinalIgnoreCase))
-{
-    using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
-}
-
 // Manejador global: cualquier excepción no controlada se registra en el log y el
 // cliente sólo recibe un mensaje genérico (sin stack traces ni detalles internos).
 // Se registra también en Development para que el comportamiento sea igual al de producción.

@@ -89,6 +89,24 @@ services:
       - frontend
       - backend
 
+  # ── Migraciones EF Core (job previo al backend) ─────────────────────────────
+  migrations:
+    build:
+      context: ./backend
+      dockerfile: MigrationRunner/Dockerfile
+    container_name: tsubaki-migrations
+    restart: "no"
+    networks:
+      - backend-models  # solo necesita acceso a la BD (internet)
+    env_file:
+      - ./backend/.env
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
   # ── Backend (.NET 10 / ASP.NET Core) ────────────────────────────────────────
   backend:
     build:
@@ -112,8 +130,6 @@ services:
       FRONTEND_ORIGINS: https://${SITE_DOMAIN:-localhost}
       # Hosts aceptados; localhost y tsubaki-backend son necesarios para el healthcheck y el SSR del frontend.
       AllowedHosts: ${SITE_DOMAIN:-localhost};localhost;tsubaki-backend
-      # Aplica las migraciones de EF Core al arrancar (una sola réplica del backend).
-      APPLY_MIGRATIONS: "true"
       # Conexión a Redis para caché distribuida
       REDIS_CONNECTION: redis:6379
     depends_on:
@@ -121,6 +137,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5217/health"]
       interval: 30s
