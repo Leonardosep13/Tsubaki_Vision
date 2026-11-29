@@ -160,8 +160,7 @@ Todo el stack (frontend, backend, models y Caddy como reverse proxy con HTTPS) c
 4. En producción: `SITE_DOMAIN=tudominio.com` y `HSTS_MAX_AGE=31536000`
    (DNS apuntando al servidor, puertos 80/443 abiertos).
 
-El backend aplica las migraciones de EF Core al arrancar (`APPLY_MIGRATIONS=true`,
-pensado para una única réplica) y `ASPNETCORE_ENVIRONMENT` está fijado a `Production`
+Las migraciones de EF Core se ejecutan en un contenedor separado (`migrations` / `MigrationRunner`) que corre antes de que arranque el backend, evitando colisiones al escalar a múltiples réplicas. `ASPNETCORE_ENVIRONMENT` está fijado a `Production`
 en `docker-compose.yml`: nunca lo cambies a `Development` en un servidor.
 
 ### Levantar el stack
