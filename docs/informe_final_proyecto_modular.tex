@@ -1,0 +1,605 @@
+% ==============================================================================
+%  INFORME FINAL DEL PROYECTO MODULAR (INNI) - CENTRO UNIVERSITARIO DE CIENCIAS EXACTAS E INGENIERÍAS (CUCEI)
+%  Formato estricto IEEEtran (Conference / Modular INNI)
+%  Proyecto: Tsubaki Vision
+%  Autores: Jaime Leonardo Ríos Magaña, Diego Saúl Muñoz Arciniega, Alexa Michel Torres García
+%  Asesor: Ramiro Lupercio Coronel
+% ==============================================================================
+\documentclass[letterpaper, 10pt, conference]{IEEEtran}
+
+% --- Codificación y localización ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish, es-tabla]{babel}
+% TikZ usa < y > en claves como -> y >=Stealth; evitar shorthands de Babel.
+\AtBeginDocument{\shorthandoff{<>}}
+
+% --- Tipografía Times New Roman ---
+\usepackage{mathptmx}
+\usepackage{courier}
+
+% --- Gráficos vectoriales TikZ y PGFPlots ---
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds, decorations.pathreplacing, matrix}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% --- Tablas avanzadas y formato ---
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+
+% --- Matemáticas y algoritmos ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% --- Hipervínculos e Integridad ---
+\usepackage[hidelinks]{hyperref}
+
+% --- Paleta de colores estándar y alto contraste (IEEE compatible) ---
+\usepackage{xcolor}
+\definecolor{feColor}{HTML}{1D4ED8}   % Azul sólido contrastado
+\definecolor{beColor}{HTML}{047857}   % Verde oscuro contrastado
+\definecolor{mlColor}{HTML}{B45309}   % Ámbar oscuro
+\definecolor{cdColor}{HTML}{6D28D9}   % Púrpura sólido
+\definecolor{sbColor}{HTML}{B91C1C}   % Rojo oscuro
+
+% Desactivar cabeceras y numeración según formato INNI
+\pagestyle{empty}
+
+% ==============================================================================
+%  INICIO DEL DOCUMENTO
+% ==============================================================================
+\begin{document}
+
+\title{\LARGE Tsubaki Vision: Sistema Distribuido y Cognitivo para la Orientación y Predicción de Enfermedades Dermatológicas Mediante Redes Neuronales Convolucionales}
+
+\author{
+  \IEEEauthorblockN{Jaime Leonardo Rios Magaña\IEEEauthorrefmark{1},
+                    Diego Saúl Muñoz Arciniega\IEEEauthorrefmark{2},\\
+                    Alexa Michel Torres García\IEEEauthorrefmark{3} y
+                    Ramiro Lupercio Coronel (Asesor)\IEEEauthorrefmark{4}}
+  \IEEEauthorblockA{\textit{División de Tecnologías para la Integracion Ciber-Humana, Ingeniería en Informática (INNI)}\\
+                    \textit{Centro Universitario de Ciencias Exactas e Ingenierías (CUCEI), Universidad de Guadalajara}\\
+                    Guadalajara, Jalisco, México\\
+                    \texttt{\IEEEauthorrefmark{1}jaime.rios5609@alumnos.udg.mx,
+                            \IEEEauthorrefmark{2}diego.munoz1362@alumnos.udg.mx,}\\
+                    \texttt{\IEEEauthorrefmark{3}alexa.torres9094@alumnos.udg.mx,
+                            \IEEEauthorrefmark{4}ramiro.lupercio3413@academicos.udg.mx}}
+  \vspace{0.2cm}
+  \textsc{Firma de Visto Bueno del Asesor: \underline{\hspace{6.0cm}}}
+}
+
+\maketitle
+
+% ==============================================================================
+%  RESUMEN (ABSTRACT) - Máximo 150 palabras
+% ==============================================================================
+\begin{abstract}
+Tsubaki Vision es una plataforma distribuida que ofrece una primera orientación no vinculante sobre enfermedades de la piel mediante el procesamiento fotográfico y datos clínicos. Se implementó una red neuronal convolucional EfficientNetB3 mediante aprendizaje por transferencia, calibrada con \textit{temperature scaling} y complementada con un modelo fundacional de lenguaje para emitir explicaciones en lenguaje natural. El sistema integra tres microservicios desacoplados: interfaz web en Next.js, orquestador en ASP.NET Core y motor de inferencia en FastAPI, gestionados mediante un proxy inverso con HTTPS automático. Sobre el conjunto de prueba de 747 imágenes del mismo corpus (ISIC, Kaggle y Mendeley Data), la red obtuvo una exactitud del 92,2\,\% y una puntuación macro F1 de 0,924; estos valores se limitan a dicho conjunto y no reflejan su desempeño con imágenes independientes ajenas al corpus, no evaluado. Adicionalmente, el sistema incluye módulos de auditoría epidemiológica anonimizada y retroalimentación profesional para verificación diagnóstica continua.
+\end{abstract}
+
+
+% ==============================================================================
+%  I. INTRODUCCIÓN
+% ==============================================================================
+\section{Introducción}
+
+\IEEEPARstart{L}{as} patologías cutáneas figuran de manera persistente entre las principales fuentes de morbilidad en el plano internacional, afectando a cerca de un tercio de la población en diversas fases de su vida. En el panorama epidemiológico mexicano, los reportes oficiales indican que las consultas de índole dermatológica representan una fracción sustancial de la atención médica primaria; no obstante, la distribución geográfica de los especialistas certificados se concentra desproporcionadamente en las grandes metrópolis (Ciudad de México, Guadalajara y Monterrey), dejando desprovistas a vastas áreas suburbanas y rurales.
+
+Esta disparidad estructural engendra demoras severas en el diagnóstico de lesiones malignas de alto riesgo, entre las que destaca el melanoma maligno y los carcinomas epidérmicos, en los cuales la tasa de supervivencia disminuye exponencialmente si no se detectan e intervienen en etapas tempranas. Asimismo, afecciones sumamente contagiosas como la escabiasis (sarna) o crónicas de fuerte impacto biopsicosocial como el acné común requieren esquemas de orientación oportunos que eviten secuelas irreversibles o complicaciones secundarias.
+
+Frente a este reto sanitario, las tecnologías de información y la inteligencia artificial emergen como herramientas idóneas para el desarrollo de sistemas de apoyo a la decisión que acerquen la evaluación primaria al paciente. Con este propósito se concibió \textbf{Tsubaki Vision}, un proyecto modular integral que persigue los siguientes objetivos generales y específicos:
+
+\begin{enumerate}
+  \item \textbf{Desarrollo de un pipeline de visión artificial}: Implementar un clasificador convolucional capaz de discernir entre cinco patologías dermatológicas de alto impacto epidemiológico o riesgo vital (Acné, Carcinomas Epidérmicos, Lunar/Nevus, Melanoma y Sarna), integrando el modelo fundacional multimodal Gemini para suministrar una retroalimentación en lenguaje natural estructurado.
+  \item \textbf{Diseño de una arquitectura robusta y desacoplada}: Separar rigurosamente las responsabilidades del sistema en tres capas autónomas (presentación en Next.js, lógica y almacenamiento en ASP.NET Core, e inferencia sin estado en FastAPI), interconectadas mediante contratos formales HTTP/REST y blindadas bajo esquemas de contenedorización con Docker.
+  \item \textbf{Aseguramiento de la calidad de datos y privacidad}: Implantar catálogos cerrados y estandarizados (concordantes con el Instituto Nacional de Estadística y Geografía, INEGI) que impidan la inyección de datos arbitrarios, así como salvaguardar el anonimato del usuario mediante el cifrado simétrico, el hash criptográfico SHA-256 de las imágenes y la agregación analítica de registros.
+  \item \textbf{Evaluación continua y trazabilidad diagnóstica}: Disponer de mecanismos de \textit{revisión profesional} donde profesionales sanitarios califiquen las inferencias generadas, posibilitando una auditoría estadística para el perfeccionamiento sistemático de los modelos matemáticos involucrados.
+\end{enumerate}
+
+Es imprescindible subrayar que Tsubaki Vision no pretende suplir la examinación clínica presencial ni constituye un dispositivo de diagnóstico definitivo; su propósito primordial es ofrecer una orientación probabilística responsable que alerte precozmente al usuario y fomente la asistencia a centros médicos calificados.
+
+% ==============================================================================
+%  II. TRABAJOS RELACIONADOS
+% ==============================================================================
+\section{Trabajos Relacionados}
+
+\subsection{Evolución del Reconocimiento de Lesiones Cutáneas}
+El tratamiento algorítmico de imágenes biomédicas ha transitado desde descriptores artesanales (como filtros de Gabor, modelos de color y descriptores de textura) hacia redes neuronales profundas y arquitecturas avanzadas de aprendizaje automático. La iniciativa internacional \textit{International Skin Imaging Collaboration} (ISIC) estandarizó extensos repositorios públicos que catalizaron la investigación de modelos convolucionales avanzados~\cite{isicArchive}.
+
+Investigaciones contemporáneas como las desarrolladas por AlSuwaidan~\cite{alsuwaidan2023} y Kapoor \textit{et al.}~\cite{kapoor2025} han demostrado la alta efectividad del aprendizaje profundo y arquitecturas convolucionales con ajuste fino (\textit{fine-tuning}) para la discriminación y clasificación de desórdenes y afecciones dermatológicas complejas. Asimismo, la introducción de modelos convolucionales optimizados como EfficientNet~\cite{googleEfficientnet} ha permitido armonizar la profundidad, anchura y resolución espacial de las redes neuronales, alcanzando un desempeño predictivo superior con un costo computacional eficiente, sustentado en entornos robustos de aprendizaje profundo como TensorFlow~\cite{tensorflow2024}.
+
+\subsection{Sistemas Asistenciales Existentes y Brechas Abiertas}
+Herramientas comerciales como SkinVision o DermAssist de Google han mostrado efectividad en entornos controlados. No obstante, adolecen de limitaciones operativas críticas:
+\begin{itemize}
+  \item \textbf{Cajas negras opacas}: La vasta mayoría presenta únicamente una barra porcentual o un indicador cromático de alerta, prescindiendo de explicaciones comprensibles sobre la morfología identificada.
+  \item \textbf{Desconexión de contextos locales}: No vinculan las manifestaciones con variables sociodemográficas ni con la sintomatología subjetiva expresada por el paciente (como prurito o dolor localizado).
+  \item \textbf{Falta de retroalimentación en campo}: Carecen de mecanismos para que el usuario o un profesional de cabecera coteje la predicción retrospectivamente sin comprometer la confidencialidad de la historia clínica.
+\end{itemize}
+
+Tsubaki Vision busca atender estas carencias unificando la clasificación cuantitativa mediante EfficientNetB3 con la capacidad inferencial de Gemini, implementando además cinco plantillas de auditoría agregada y validación profesional con datos enmascarados.
+
+% ==============================================================================
+%  III. DESCRIPCIÓN DEL DESARROLLO DEL PROYECTO MODULAR
+% ==============================================================================
+\section{Descripción del Desarrollo del Proyecto Modular}
+
+En apego a los lineamientos curriculares vigentes para la Licenciatura en Informática (INNI), el desarrollo de Tsubaki Vision articula e integra los conocimientos de tres módulos rectores: Gestión de Tecnologías de la Información, Sistemas Robustos, Paralelos y Distribuidos, y Cómputo Flexible.
+
+% ------------------------------------------------------------------------------
+\subsection{Módulo I: Gestión de las Tecnologías de la Información}
+
+\subsubsection{Metodología de Ingeniería de Software}
+El ciclo de vida del software se condujo mediante un enfoque híbrido que combina los modelos \textit{Waterfall} y Scrum. Del primero se tomó la planeación y el orden secuencial de las etapas globales del proyecto (requerimientos, diseño, desarrollo, pruebas y despliegue); del segundo, la organización iterativa e incremental del trabajo de desarrollo en seis iteraciones (\textit{sprints}) quincenales, asegurando la entrega de incrementos funcionales desplegables:
+\begin{itemize}
+  \item \textit{Sprint 1}: Análisis de requerimientos, diseño del modelo conceptual relacional y aprovisionamiento de infraestructura base (Supabase y repositorios Git).
+  \item \textit{Sprint 2}: Pipeline de ingestión y preprocesamiento de datos (ISIC, Kaggle y Mendeley Data); entrenamiento base de redes convolucionales.
+  \item \textit{Sprint 3}: Desarrollo del backend en ASP.NET Core, abstracción mediante patrones repositorio y servicios de persistencia.
+  \item \textit{Sprint 4}: Implementación de la interfaz gráfica adaptativa en Next.js y orquestación del flujo de predicción fotográfica con recorte guiado.
+  \item \textit{Sprint 5}: Integración de servicios cognitivos para explicación médica (Gemini), chatbot de asistencia y módulo de revisión profesional.
+  \item \textit{Sprint 6}: Despliegue distribuido con Docker y Caddy, auditoría de seguridad OWASP y generación de datos sintéticos masivos (200\,000 registros).
+\end{itemize}
+
+\subsubsection{Estándares, Normas y Gobernanza Tecnológica}
+El proyecto se rigió por estándares internacionales que aseguran la mantenibilidad, escalabilidad y seguridad del código:
+\begin{itemize}
+  \item \textbf{ISO/IEC 25010}: Evaluación sistemática de la calidad del producto software en términos de adecuación funcional, eficiencia de desempeño, compatibilidad, usabilidad, fiabilidad, seguridad, mantenibilidad y portabilidad.
+  \item \textbf{OWASP Top 10 (2021)}: Blindaje contra inyección SQL mediante consultas parametrizadas de Entity Framework Core, protección estricta contra \textit{Cross-Site Scripting} (XSS) y falsificación de peticiones (\textit{CSRF}) mediante tokens criptográficos y almacenamiento de sesiones en cookies \texttt{HttpOnly}.
+  \item \textbf{RFC 7519}: Implementación de tokens JWT (\textit{JSON Web Tokens}) para el intercambio seguro y sin estado de aserciones de autenticación.
+  \item \textbf{RFC 4180}: Estandarización de flujos de exportación de datos en formato CSV con neutralización explícita de inyección de fórmulas (\textit{CSV Injection}).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Mapeo de Estándares, Algoritmos y Herramientas Empleadas}
+  \label{tab:herramientas}
+  \renewcommand{\arraystretch}{1.12}
+  \scriptsize
+  \begin{tabular}{p{2.2cm} p{2.6cm} p{2.8cm}}
+    \toprule
+    \textbf{Rubro} & \textbf{Estándar / Algoritmo} & \textbf{Herramienta / Entorno} \\
+    \midrule
+    Metodología & Waterfall + Scrum & GitHub Projects / ZenHub \\
+    Control de versiones & Git Flow & Repositorio GitHub \\
+    Seguridad web & OWASP Top 10, RFC 7519 & Caddy 2, Supabase Auth \\
+    Integridad criptográfica & SHA-256, HMAC-SHA256 & BouncyCastle, System.Security \\
+    Base de datos & Relacional ANSI SQL & PostgreSQL 16 (Supabase) \\
+    Capa de presentación & HTML5, CSS3, ECMAScript 2023 & Next.js 16, React 19, Tailwind \\
+    Lógica de negocio & Tipado estricto, RESTful & ASP.NET Core 10, C\# \\
+    Visión e Inferencia & EfficientNetB3, Softmax & TensorFlow 2.21, FastAPI, Python \\
+    Contenedores & OCI Container Specs & Docker Engine 29, Docker Compose v2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Modelado y Arquitectura de la Base de Datos}
+Se seleccionó PostgreSQL por su estricta adherencia a las propiedades ACID, su óptimo soporte de índices concurrentes y su integración nativa con Supabase. El diseño esquemático minimiza la redundancia y refuerza la integridad referencial mediante restricciones foráneas con eliminación en cascada (\texttt{ON DELETE CASCADE}) entre perfiles de usuario y predicciones.
+
+La entidad \texttt{UserProfiles} centraliza los atributos demográficos (nombre, apellido, edad, estado, municipio y rol), enlazada a la tabla interna de autenticación mediante el identificador inmutable \texttt{AuthUserId} (\texttt{uuid}). Por su parte, la tabla \texttt{Predictions} almacena la tupla completa del análisis: el hash criptográfico \texttt{ImageHash} (SHA-256), la ruta del objeto en el repositorio de almacenamiento masivo (\texttt{ImageUrl}), los síntomas seleccionados como cadena separada por comas pertenecientes al catálogo canónico, la clase patológica final normalizada, la confianza del clasificador, el porcentaje de peligro calculado y el juicio booleano retrospectivo de confirmación profesional (\texttt{IsCorrect}).
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.95\columnwidth}{!}{%
+  \begin{tikzpicture}[
+      entity/.style={rectangle, draw=black!80, fill=blue!6, rounded corners=2pt, minimum width=3.4cm, font=\footnotesize\bfseries, inner sep=4pt},
+      attrib/.style={rectangle, draw=black!40, fill=white, minimum width=3.4cm, font=\scriptsize, inner sep=2.5pt, text width=3.2cm},
+      >=Stealth, thick
+    ]
+    % Entidad UserProfiles
+    \node[entity] (up) {UserProfiles (D1)};
+    \node[attrib, below=0pt of up] (up1) {\textbf{UserProfileId}: int (PK, identity)};
+    \node[attrib, below=0pt of up1] (up2) {AuthUserId: uuid [UNIQUE]};
+    \node[attrib, below=0pt of up2] (up3) {Email: text [NOT NULL]};
+    \node[attrib, below=0pt of up3] (up4) {Name, LastName: text};
+    \node[attrib, below=0pt of up4] (up5) {Age: int [0--120]};
+    \node[attrib, below=0pt of up5] (up6) {State, City: text (INEGI)};
+    \node[attrib, below=0pt of up6] (up7) {Role: text ('user' / 'admin')};
+    \node[attrib, below=0pt of up7] (up8) {CreatedAt, UpdatedAt: timestamptz};
+
+    % Entidad Predictions
+    \node[entity, right=1.8cm of up] (pr) {Predictions (D2)};
+    \node[attrib, below=0pt of pr] (pr1) {\textbf{PredictionId}: int (PK, identity)};
+    \node[attrib, below=0pt of pr1] (pr2) {UserProfileId: int (FK) [NOT NULL]};
+    \node[attrib, below=0pt of pr2] (pr3) {ImageHash: text (SHA-256)};
+    \node[attrib, below=0pt of pr3] (pr4) {ImageUrl: text [Storage bucket]};
+    \node[attrib, below=0pt of pr4] (pr5) {SkinDisease: text [5 clases / Fuera]};
+    \node[attrib, below=0pt of pr5] (pr6) {Confidence: numeric(5,4) [0--1]};
+    \node[attrib, below=0pt of pr6] (pr7) {PercentDangerLevel: numeric(5,4)};
+    \node[attrib, below=0pt of pr7] (pr8) {Zone: text (14 zonas canónicas)};
+    \node[attrib, below=0pt of pr8] (pr9) {Symptoms: text (Catálogo 26)};
+    \node[attrib, below=0pt of pr9] (pr10) {IsCorrect: boolean [nullable]};
+    \node[attrib, below=0pt of pr10] (pr11) {CreatedAt: timestamptz};
+
+    % Conector y relación
+    \draw[-{Straight Barb[length=4pt, width=5pt]}, double, black!70] (up.east) -- node[above, font=\scriptsize, text=black] {1 : N} node[below, font=\tiny, text=red!70!black] {ON DELETE CASCADE} (pr.west);
+  \end{tikzpicture}}
+  \caption{Modelo entidad--relación normalizado implementado en PostgreSQL.}
+  \label{fig:mer_detallado}
+\end{figure}
+
+Para mitigar riesgos de degradación en escenarios de concurrencia y consultas masivas sobre las 200\,000 predicciones sintéticas, se configuraron índices de árbol B (\textit{B-tree}) sobre las columnas \texttt{Predictions(UserProfileId)}, \texttt{Predictions(CreatedAt)}, \texttt{Predictions(SkinDisease)} y compuestos sobre \texttt{Predictions(State, City)}.
+
+\subsubsection{Catálogos Cerrados y Calidad de la Información}
+A fin de eludir la discordancia ontológica típica de formularios con texto libre, el sistema opera con catálogos cerrados sincronizados bidireccionalmente entre el cliente TypeScript y las estructuras internas de C\#:
+\begin{enumerate}
+  \item \textbf{Catálogo de manifestaciones cutáneas}: 26 síntomas predefinidos (\textit{comezón}, \textit{dolor}, \textit{sangrado}, \textit{ardor}, \textit{descamación}, \textit{cambio de coloración}, etc.), encapsulados en \texttt{SymptomCatalog.cs}.
+  \item \textbf{Catálogo anatómico}: 14 regiones corporales normalizadas gestionadas en \texttt{ZoneCatalog.cs}.
+  \item \textbf{Catálogo geopolítico oficial}: Mapeo jerárquico exhaustivo de los 32 estados de la República Mexicana y sus respectivos municipios, estructurado a partir de las bases censales del INEGI en \texttt{MexicoLocationService.cs}.
+\end{enumerate}
+
+Cualquier solicitud de inferencia o persistencia que contenga valores ajenos a estas estructuras canónicas es inmediatamente abortada por el middleware con código de error HTTP 400 (\textit{Bad Request}), previniendo la degradación de las bases analíticas.
+
+% ------------------------------------------------------------------------------
+\subsection{Módulo II: Sistemas Robustos, Paralelos y Distribuidos}
+
+\subsubsection{Topología y Desacoplamiento de Entidades Funcionales}
+Para dar riguroso cumplimiento a la prohibición de alojar el sistema como un monolito o configurar un servidor de escritorio local, Tsubaki Vision se estructuró como un ecosistema de servicios distribuidos en la nube y aislados por capas de red en contenedores Linux independientes. La arquitectura descansa sobre cuatro nodos funcionales que operan concurrentemente (Fig.~\ref{fig:topologia_red}):
+
+\begin{enumerate}
+  \item \textbf{Nodo Perimetral y Proxy Inverso (\texttt{caddy})}: Expone los puertos estándar 80 y 443 al tráfico exterior. Aplica terminación TLS mediante la negociación dinámica de certificados criptográficos con Let's Encrypt, inyecta cabeceras de blindaje HTTP (HSTS, Content Security Policy, X-Frame-Options) e implementa enrutamiento de peticiones según la URI solicitada: tráfico dinámico de la API (\texttt{/api/*}) se delega al backend, mientras que la navegación y empaquetado de vistas se despacha al frontend.
+  \item \textbf{Nodo de Presentación y BFF (\texttt{frontend})}: Servidor Node.js 20 ejecutando el framework Next.js 16 con React 19. Opera bajo el patrón \textit{Backend for Frontend} (BFF), proveyendo una interfaz reactiva, ejecutando el pre-procesamiento gráfico local de recorte de imágenes en el lienzo (\textit{HTML5 Canvas}) y consumiendo la API de negocio mediante credenciales seguras.
+  \item \textbf{Nodo de Orquestación y Negocio (\texttt{backend})}: Microservicio altamente eficiente compilado sobre el runtime optimizado de .NET 10. Centraliza la validación de reglas operativas, autenticación, orquestación de transacciones con la base de datos gestionada y comunicación con el motor de inferencia.
+  \item \textbf{Nodo de Cómputo Cognitivo e Inferencia (\texttt{models})}: Subsistema Python 3.12 montado sobre el servidor asíncrono Uvicorn y el framework ASGI FastAPI. Es un nodo puramente \textbf{sin estado} (\textit{stateless}); no almacena registros en disco ni interactúa de forma directa con la base relacional, dedicando su capacidad de cómputo y memoria GPU/CPU a la evaluación matricial de las imágenes y el procesamiento multimodal.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.95\columnwidth}{!}{%
+  \begin{tikzpicture}[
+      node distance=1.1cm and 1.3cm,
+      box/.style={rectangle, draw=black!80, fill=white, rounded corners=3pt, thick, minimum width=2.4cm, minimum height=0.9cm, align=center, font=\scriptsize\bfseries},
+      net/.style={draw=black!50, dashed, rounded corners=6pt, fill=black!2, inner sep=6pt},
+      lbl/.style={font=\tiny, text=black!70},
+      >=Stealth, thick
+    ]
+    % Clientes
+    \node (client) [font=\footnotesize] {\textbf{Navegador / Cliente Web}};
+
+    % Red Docker app-net
+    \node (caddy) [box, fill=cdColor!15, below=0.8cm of client] {Caddy 2 Proxy\\{\tiny Port 80, 443 (HTTPS)}};
+    \node (fe) [box, fill=feColor!15, below left=1.2cm and 0.4cm of caddy] {frontend\\{\tiny Next.js 16 (Port 3000)}};
+    \node (be) [box, fill=beColor!15, below right=1.2cm and 0.4cm of caddy] {backend\\{\tiny .NET 10 (Port 8080)}};
+    \node (ml) [box, fill=mlColor!15, right=1.2cm of be] {models\\{\tiny FastAPI (Port 8000)}};
+
+    % Servicios cloud externos
+    \node (sb) [box, fill=sbColor!12, below=1.2cm of be] {Supabase Cloud\\{\tiny PostgreSQL + Auth + Storage}};
+    \node (gemini) [box, fill=purple!12, below=1.2cm of ml] {Google Gemini Cloud\\{\tiny API gemini-3.6-flash}};
+
+    % Enlaces de comunicación
+    \draw[->] (client) -- node[lbl, right] {TLS 1.3 (HTTPS)} (caddy);
+    \draw[->] (caddy) -| node[lbl, above, pos=0.3] {/* (HTML/JS)} (fe);
+    \draw[->] (caddy) -- node[lbl, left, pos=0.4] {/api/*} (be);
+    \draw[->] (fe) -- node[lbl, above] {BFF Proxy} (be);
+    \draw[->] (be) -- node[lbl, above] {HTTP/REST + Key} (ml);
+    \draw[->] (be) -- node[lbl, left] {Npgsql / Pool} (sb);
+    \draw[->] (ml) -- node[lbl, left] {gRPC / HTTPS} (gemini);
+
+    % Fondos de agrupación
+    \begin{scope}[on background layer]
+      \node[net, fit=(caddy)(fe)(be)(ml), label={[lbl, anchor=north west]north west:Red Interna Docker (app-net - Aislamiento perimetral)}] (dnet) {};
+    \end{scope}
+  \end{tikzpicture}}
+  \caption{Topología distribuida de Tsubaki Vision. Aislamiento perimetral en red privada Docker y vinculación con servicios cloud de persistencia y cognición.}
+  \label{fig:topologia_red}
+\end{figure}
+
+\subsubsection{Protocolos de Comunicación y Seguridad Criptográfica}
+La interacción entre los componentes distribuidos observa las siguientes garantías protocolares:
+\begin{itemize}
+  \item \textbf{Aislamiento de red}: El microservicio \texttt{models} carece de mapeo de puertos hacia la máquina anfitriona; reside en una red virtual privada (\texttt{app-net}) accesible únicamente por el backend.
+  \item \textbf{Autenticación de servicio a servicio}: El backend autoriza sus llamadas hacia \texttt{models} mediante el envío de un secreto compartido a través de la cabecera \texttt{X-API-Key}, la cual es evaluada en tiempo constante (\texttt{secrets.compare\_digest}) para repeler ataques de sincronización temporal (\textit{timing attacks}).
+  \item \textbf{Restricción de concurrencia y Rate Limiting}: Para eludir denegaciones de servicio y sobrecargas en el motor de inferencia, ASP.NET Core implementa un limitador de tasa mediante cubos de fichas (\textit{token bucket}):
+  \begin{itemize}
+    \item Peticiones globales: 120 peticiones/minuto por usuario/IP.
+    \item Inferencia de imágenes: 10 peticiones/minuto por cliente.
+    \item Consultas analíticas y exportaciones: 6 peticiones/minuto.
+    \item Consultas al chatbot asistencial: 20 peticiones/minuto.
+  \end{itemize}
+  \item \textbf{Mitigación de manipulación de clientes mediante borradores volátiles}: Con el fin de impedir que un actor malintencionado altere la predicción devuelta por la red neuronal antes de persistirla en la base de datos, el backend conserva el resultado inferido en un caché volátil en memoria (\texttt{PredictionDraftCache}) indizado por el hash SHA-256 de la imagen y el identificador de usuario con un ciclo de expiración de una hora. El cliente solo puede enviar la orden formal de guardado refiriendo el hash; si la imagen sufriera una modificación de un solo bit en tránsito, el hash diferirá y la persistencia será denegada.
+\end{itemize}
+
+\subsubsection{Concurrencia y Procesamiento Paralelo}
+El servidor de modelos aprovecha la concurrencia asíncrona mediante el bucle de eventos (\textit{event loop}) de Python (\texttt{asyncio}). Las tareas ligadas a la decodificación matricial de imágenes y su redimensionamiento son derivadas a hilos de cómputo en segundo plano mediante \texttt{starlette.concurrency.run\_in\_threadpool}, evitando el bloqueo del bucle principal mientras los tensores son evaluados en la GPU o mediante instrucciones vectoriales avanzadas de la CPU (AVX-512).
+
+Adicionalmente, los scripts de inicialización (\texttt{docker-up.sh} y \texttt{docker-up.ps1}) inspeccionan en tiempo de ejecución la presencia del subsistema NVIDIA Container Toolkit; de detectarse aceleradores de hardware dedicados, se inyecta dinámicamente la configuración Compose \texttt{docker-compose.gpu.yml}, facultando al contenedor para ejecutar instrucciones CUDA de forma nativa.
+
+% ------------------------------------------------------------------------------
+\subsection{Módulo III: Cómputo Flexible (SoftComputing)}
+
+\subsubsection{Cobertura de Ramas de Inteligencia Artificial}
+Tsubaki Vision conjuga de manera sinérgica tres ramas torales del cómputo flexible y cognitivo:
+\begin{enumerate}
+  \item \textbf{Visión Computacional y Redes Neuronales Convolucionales}: Procesamiento espacial tensorial para la clasificación automática de patrones lesionales.
+  \item \textbf{Aprendizaje Profundo y Transferencia de Conocimiento}: Reutilización de redes convolucionales avanzadas (EfficientNetB3) preentrenadas sobre más de un millón de imágenes cotidianas de ImageNet, especializadas mediante ajuste fino (\textit{fine-tuning}) en patrones dermatológicos.
+  \item \textbf{Servicios Cognitivos y Modelos de Lenguaje Multimodales}: Integración de Gemini para traducir probabilidades numéricas y vectores sintomatológicos en explicaciones coherentes en lenguaje natural clínico orientativo.
+  \item \textbf{Minería de Datos y Descubrimiento de Conocimiento}: Módulos de agregación que procesan cientos de miles de registros para desvelar correlaciones geográficas, etarias y sintomáticas.
+\end{enumerate}
+
+\subsubsection{Formulación Matemática de la Red Convolucional}
+La arquitectura de visión artificial se sustenta en EfficientNetB3, cuya premisa fundamental radica en el método de escalamiento compuesto (\textit{compound scaling}). A diferencia de los enfoques convencionales que escalan de forma aislada la profundidad $d$ (número de capas), la anchura $w$ (canales neuronales) o la resolución de entrada $r$, el modelo emplea un coeficiente global $\phi$ regulado por los coeficientes de escala $(\alpha, \beta, \gamma)$:
+\begin{align}
+  d &= \alpha^\phi, \quad w = \beta^\phi, \quad r = \gamma^\phi \\
+  \text{sujeto a} \quad &\alpha \cdot \beta^2 \cdot \gamma^2 \approx 2, \quad \alpha \ge 1, \beta \ge 1, \gamma \ge 1
+\end{align}
+
+Para la variante EfficientNetB3, la resolución de entrada óptima corresponde a $\mathbf{x} \in \mathbb{R}^{300 \times 300 \times 3}$. La imagen se redimensiona a $300 \times 300$ píxeles conservando su relación de aspecto (relleno con negro mediante \texttt{resize\_with\_pad}) y se mantiene como entero de 8 bits en el rango original de 0 a 255; no se aplica normalización manual, ya que la implementación de EfficientNetB3 en Keras incorpora internamente sus capas de reescalado y normalización. Durante el entrenamiento se aplican, además, transformaciones de aumento de datos (volteos horizontal y vertical, rotación de hasta $\pm 180^{\circ}$, zoom de $\pm 15\,\text{\%}$, traslación del $5\,\text{\%}$, brillo de $\pm 10\,\text{\%}$ y contraste de $\pm 5\,\text{\%}$) que se desactivan en inferencia; se excluyeron deliberadamente las alteraciones de tono y saturación por el valor diagnóstico del color. El tensor transformado fluye a través de los bloques convolucionales invertidos con compresión y excitación (\textit{MBConv}) de la red base $f_\theta$.
+
+La extracción final de características se colapsa espacialmente mediante una capa de promedio global (\textit{Global Average Pooling}, GAP), transformando la matriz tridimensional en un vector unificado $\mathbf{z} \in \mathbb{R}^{1536}$:
+\begin{equation}
+  z_c = \frac{1}{H \times W} \sum_{i=1}^{H} \sum_{j=1}^{W} f_{\theta}(\mathbf{x})_{i,j,c}
+\end{equation}
+
+Posteriormente, el vector $\mathbf{z}$ alimenta a la cabeza de clasificación, compuesta por una capa de normalización por lotes, una capa de \textit{Dropout} con tasa de $0{,}5$ (activa únicamente durante el entrenamiento) y una capa densa de 5 neuronas con activación Softmax calculada en precisión \texttt{float32}:
+\begin{equation}
+  \tilde{\mathbf{z}} = \text{BN}(\mathbf{z})
+\end{equation}
+\begin{equation}
+  \mathbf{\hat{y}} = \sigma\bigl(\mathbf{W} \cdot \text{Dropout}_{0{,}5}(\tilde{\mathbf{z}}) + \mathbf{b}\bigr)
+\end{equation}
+donde $\text{BN}(\cdot)$ denota la normalización por lotes, $\mathbf{W} \in \mathbb{R}^{5 \times 1536}$ y $\mathbf{b} \in \mathbb{R}^5$ son la matriz de pesos y el sesgo entrenables de la capa de salida, y $\sigma(\cdot)$ representa la función logística normalizada \textit{Softmax}:
+\begin{equation}
+  \hat{p}_k = \sigma(\mathbf{a})_k = \frac{e^{a_k}}{\sum_{j=1}^{5} e^{a_j}}, \quad k \in \{1, \dots, 5\}
+\end{equation}
+
+\subsubsection{Función de Pérdida con Suavizado de Etiquetas}
+Durante la etapa de entrenamiento se adoptó la función de entropía cruzada categórica con suavizado de etiquetas (\textit{Label Smoothing}) de $\epsilon = 0{,}05$. Esta técnica regulariza la calibración de la red y previene la sobreconfianza extrema en las predicciones:
+\begin{equation}
+  \mathcal{L}_{\text{LS}} = -\sum_{k=1}^{5} \tilde{y}_k \log(\hat{p}_k), \quad \tilde{y}_k = (1 - \epsilon)y_k + \frac{\epsilon}{5}
+\end{equation}
+donde $y_k$ es la codificación binaria de la etiqueta real (\textit{one-hot}). Adicionalmente, para contrarrestar ligeros desbalances en el muestreo, se modularon las pérdidas individuales aplicando ponderaciones por clase:
+\begin{equation}
+  \omega_k = \frac{N_{\text{total}}}{5 \cdot N_k}
+\end{equation}
+
+\subsubsection{Estrategia de Entrenamiento en Dos Etapas}
+Para maximizar la transferencia de representaciones latentes sin corromper los pesos preentrenados en ImageNet, se orquestó una estrategia secuencial de dos fases:
+\begin{itemize}
+  \item \textbf{Fase 1 (Entrenamiento de Cabeza)}: Se congelaron todas las capas de EfficientNetB3, permitiendo únicamente el ajuste de la cabeza de clasificación (normalización por lotes y capa de salida) durante un máximo de 20 épocas con el optimizador Adam y una tasa de aprendizaje de $\eta = 1 \times 10^{-3}$.
+  \item \textbf{Fase 2 (Ajuste Fino - Fine-Tuning)}: Se descongelaron los bloques terminales profundos (\texttt{block6d}, \texttt{block6e}, \texttt{block6f}, \texttt{block7} y la capa de proyección final \texttt{top\_}), reduciendo drásticamente la tasa de aprendizaje a $\eta = 1 \times 10^{-5}$ para adecuar los filtros de alto nivel a las texturas cutáneas reduciendo el riesgo de olvido catastrófico. Esta etapa admitió un máximo de 40 épocas.
+\end{itemize}
+
+En ambas fases se monitorizó la pérdida de validación (\texttt{val\_loss}) con detención anticipada (\textit{Early Stopping}) de paciencia de 10 épocas, restaurando los mejores pesos, y con reducción automática de la tasa de aprendizaje (factor de $0{,}2$, paciencia de 3 épocas y mínimo de $10^{-7}$). El backbone se ejecutó siempre en modo de inferencia respecto a la normalización por lotes, de modo que las estadísticas preentrenadas de ImageNet no se actualizaron ni siquiera en la Fase 2. El entrenamiento empleó lotes de 32 imágenes y precisión mixta (\texttt{mixed\_float16}), con la capa de salida en \texttt{float32}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.95\columnwidth}{!}{%
+  \begin{tikzpicture}[
+      node distance=0.45cm and 0.4cm,
+      layer/.style={rectangle, draw=black!70, rounded corners=2pt, thick, minimum height=0.7cm, font=\tiny\bfseries, align=center, inner sep=3pt},
+      conn/.style={->, >=Stealth, thick},
+      lbl/.style={font=\tiny, text=black!60}
+    ]
+    % Bloques
+    \node[layer, fill=blue!10] (in) {Entrada Tensorial\\$\mathbf{x} \in \mathbb{R}^{300 \times 300 \times 3}$\\{\tiny + aumento de datos (solo entrenamiento)}};
+    \node[layer, fill=green!15, right=0.35cm of in] (bb) {EfficientNetB3\\{\tiny Bloques MBConv}\\{\tiny (Fase 1: Congelada)}};
+    \node[layer, fill=green!25, right=0.35cm of bb] (ft) {Bloques Superiores\\{\tiny block6/7 + top}\\{\tiny (Fase 2: Fine-Tuning)}};
+    \node[layer, fill=orange!15, below=0.55cm of ft] (gap) {Global Average\\Pooling (GAP)};
+    \node[layer, fill=yellow!15, left=0.35cm of gap] (bn) {Batch\\Normalization};
+    \node[layer, fill=red!10, left=0.35cm of bn] (drop1) {Dropout\\($p=0{,}5$)};
+    \node[layer, fill=purple!15, below=0.55cm of drop1] (out) {Dense Softmax\\($5$ patologías)};
+    \node[layer, fill=black!8, right=0.35cm of out] (gem) {Servicio Cognitivo\\Gemini 3.6 Flash};
+    \node[layer, fill=feColor!15, right=0.35cm of gem] (final) {Orientación Médica\\y Riesgo Estimado};
+
+    % Conexiones
+    \draw[conn] (in) -- (bb);
+    \draw[conn] (bb) -- (ft);
+    \draw[conn] (ft) -- (gap);
+    \draw[conn] (gap) -- (bn);
+    \draw[conn] (bn) -- (drop1);
+    \draw[conn] (drop1) -- (out);
+    \draw[conn] (out) -- node[lbl, above] {Vectores $\mathbf{\hat{p}}$} (gem);
+    \draw[conn] (gem) -- (final);
+  \end{tikzpicture}}
+  \caption{Flujo estructural del pipeline de cómputo cognitivo: desde la ingestión tensorial hasta la generación explicativa con Gemini.}
+  \label{fig:pipeline_cognitivo}
+\end{figure}
+
+\subsubsection{Calibración Post-Entrenamiento mediante Temperature Scaling}
+Es ampliamente conocido en la literatura que las redes neuronales profundas contemporáneas tienden a presentar desajustes en sus probabilidades calculadas respecto a su exactitud real. Con el propósito de mitigar este desajuste sin alterar la precisión del ordenamiento de clases, se implementó la técnica de calibración por escalamiento de temperatura (\textit{Temperature Scaling}).
+
+Dado el vector de logits previos a la activación $\mathbf{a}(\mathbf{x}) \in \mathbb{R}^5$, las probabilidades calibradas $\mathbf{q}_k$ se computan mediante un parámetro escalar positivo $T > 0$:
+\begin{equation}
+  q_k = \frac{e^{a_k / T}}{\sum_{j=1}^{5} e^{a_j / T}}
+\end{equation}
+
+El hiperparámetro $T$ se optimizó estrictamente sobre el subconjunto de validación minimizando la pérdida de log-verosimilitud negativa (NLL). Tras barrer una rejilla sobre el intervalo $[0{,}5;\,3{,}0]$ con paso de $0{,}05$, se convergió en una temperatura óptima de $T^* = 0{,}70$. Un valor de temperatura inferior a la unidad tiene por efecto contrarrestar la compresión de las probabilidades introducida por el suavizado de etiquetas y las ponderaciones por clase. La calidad de la calibración se midió sobre validación mediante el error de calibración esperado (ECE).
+
+Adicionalmente, el script de entrenamiento deriva umbrales de decisión para las clases de alto riesgo clínico (Melanoma y Carcinomas Epidérmicos): sobre las probabilidades calibradas del conjunto de validación se elige el umbral más alto que aún alcanza una sensibilidad objetivo del $70\,\text{\%}$ (lo que resultó en umbrales de $0{,}92$ para Melanoma y de $0{,}82$ para Carcinomas Epidérmicos), mientras que las demás clases conservan un umbral de $0{,}50$. Tanto la temperatura como estos umbrales se ajustan únicamente con validación y se exportan junto con el modelo en un archivo de metadatos, de modo que el conjunto de prueba se evalúa una sola vez con parámetros ya fijados.
+
+% ==============================================================================
+%  IV. RESULTADOS OBTENIDOS DEL PROYECTO
+% ==============================================================================
+\section{Resultados Obtenidos del Proyecto}
+
+En apego a las directrices de evaluación del proyecto modular, esta sección expone de manera objetiva los resultados alcanzados al término de la implementación, empleando la conjugación en tiempo pretérito para certificar las metas consolidadas.
+
+\subsection{Composición del Conjunto Experimental y Muestreo}
+El pipeline se entrenó y verificó con un corpus compuesto por 4\,997 fotografías dermatológicas integradas a partir de repositorios públicos especializados. Las imágenes correspondientes a las lesiones melanocíticas y tumorales —Melanoma Maligno, Nevus/Lunar y Carcinomas Epidérmicos— se obtuvieron de las colecciones estandarizadas del archivo internacional ISIC (\textit{International Skin Imaging Collaboration})~\cite{isicArchive}. Por su parte, las imágenes de la clase Acné proceden del dataset público compilado por Canipek en la plataforma Kaggle~\cite{canipek2024}, mientras que las muestras de Sarna (escabiasis) se extrajeron del conjunto clínico SkinDisNet en Mendeley Data~\cite{sultana2024}. La partición produjo conjuntos aproximadamente balanceados entre clases:
+\begin{itemize}
+  \item \textbf{Conjunto de Entrenamiento}: 3\,502 imágenes (70,1\,\%).
+  \item \textbf{Conjunto de Validación}: 748 imágenes (15,0\,\%).
+  \item \textbf{Conjunto de Prueba (mismo corpus)}: 747 imágenes (14,9\,\%), desglosadas en 146 muestras de Acné, 151 de Carcinomas Epidérmicos, 150 de Nevus/Lunar, 155 de Melanoma Maligno y 145 de Sarna/Escabiasis.
+\end{itemize}
+
+El tamaño de la muestra de evaluación (747 elementos verificados) superó el umbral mínimo normativo fijado para el Proyecto Modular (estipulado en al menos 35 elementos). No obstante, dicho conjunto proviene de la misma fuente de datos que el conjunto de entrenamiento, por lo que su tamaño no suple la ausencia de una evaluación con imágenes externas y las métricas reportadas deben interpretarse con cautela.
+
+\subsection{Métricas Cuantitativas de Rendimiento}
+La evaluación del clasificador sobre el conjunto de prueba de 747 fotografías, tomado del mismo corpus experimental (ISIC, Kaggle y Mendeley Data), arrojó una \textbf{exactitud global (\textit{accuracy}) del 92,2\,\%} (689 aciertos absolutos sobre 747 casos) y un \textbf{macro F1-Score de 0,924}. Las métricas desagregadas por entidad patológica se documentan en la Tabla~\ref{tab:metricas_detalladas}. La exactitud, la precisión, la sensibilidad, el F1-Score y la matriz de confusión de esta sección se calcularon con la predicción por \textit{argmax} (clase de mayor probabilidad), sin aplicar los umbrales clínicos descritos en la sección anterior; el desempeño con dichos umbrales se presenta más adelante.
+
+Es importante subrayar que estos resultados se obtuvieron exclusivamente sobre el conjunto de prueba, reservado del mismo corpus utilizado para entrenar (ISIC, Kaggle y Mendeley Data), y \textbf{no reflejan la eficiencia real del clasificador con imágenes independientes} ajenas a dicho corpus, como las fotografías que capturarían usuarios finales con otros dispositivos, iluminación o encuadres. El desempeño en esas condiciones no fue evaluado en este trabajo y podría diferir, e incluso ser inferior, al aquí reportado. Además, las clases de Acné y Sarna provienen de fuentes distintas a las de las demás clases (Kaggle~\cite{canipek2024} y Mendeley Data~\cite{sultana2024}, respectivamente, frente al repositorio ISIC~\cite{isicArchive}), por lo que parte del desempeño observado podría deberse a diferencias de adquisición entre fuentes (tipo de cámara, encuadre o iluminación) y no únicamente a rasgos propios de cada patología; este posible sesgo no se analizó en el presente informe.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Evaluación de Desempeño por Clase en el Conjunto de Prueba ($N=747$)}
+  \label{tab:metricas_detalladas}
+  \renewcommand{\arraystretch}{1.15}
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Condición Dermatológica} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{AUC-ROC} & \textbf{Soporte} \\
+    \midrule
+    Acné                         & 0,993 & 0,966 & 0,979 & 0,999 & 146 \\
+    Carcinomas Epidérmicos       & 0,887 & 0,887 & 0,887 & 0,979 & 151 \\
+    Lunar (Nevus benigno)        & 0,807 & 0,893 & 0,848 & 0,970 & 150 \\
+    Melanoma Maligno             & 0,980 & 0,935 & 0,957 & 0,997 & 155 \\
+    Sarna (Escabiasis)           & 0,964 & 0,931 & 0,947 & 0,999 & 145 \\
+    \midrule
+    \textbf{Promedio Macro}      & \textbf{0,926} & \textbf{0,923} & \textbf{0,924} & \textbf{0,989} & \textbf{747} \\
+    \textbf{Exactitud Global}    & \multicolumn{5}{c}{\textbf{92,2\,\% (689 / 747)}} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      ybar,
+      width=0.95\columnwidth,
+      height=4.2cm,
+      bar width=9pt,
+      ymin=0.75, ymax=1.02,
+      ylabel={\scriptsize Rendimiento Relativo},
+      ylabel style={font=\scriptsize},
+      symbolic x coords={Acné, Carcinomas, Lunar, Melanoma, Sarna},
+      xtick=data,
+      x tick label style={font=\tiny},
+      y tick label style={font=\tiny},
+      legend style={at={(0.5,1.05)}, anchor=south, legend columns=3, font=\tiny},
+      enlarge x limits=0.15,
+      grid=major,
+      grid style={dashed, gray!30}
+    ]
+      \addplot[fill=feColor!70] coordinates {(Acné,0.993) (Carcinomas,0.887) (Lunar,0.807) (Melanoma,0.980) (Sarna,0.964)};
+      \addplot[fill=beColor!70] coordinates {(Acné,0.966) (Carcinomas,0.887) (Lunar,0.893) (Melanoma,0.935) (Sarna,0.931)};
+      \addplot[fill=mlColor!70] coordinates {(Acné,0.979) (Carcinomas,0.887) (Lunar,0.848) (Melanoma,0.957) (Sarna,0.947)};
+      \legend{Precisión, Sensibilidad (Recall), F1-Score}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Comparativa gráfica de métricas de precisión, sensibilidad y puntaje F1 obtenidas por clase patológica sobre el conjunto de prueba.}
+  \label{fig:grafica_metricas}
+\end{figure}
+
+\subsection{Análisis de la Matriz de Confusión y Juicio Clínico}
+La distribución de aciertos y dispersión de errores se resume en la matriz de confusión analizada sobre el conjunto de prueba (Tabla~\ref{tab:matriz_confusion}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Matriz de Confusión sobre el Conjunto de Prueba ($N=747$)}
+  \label{tab:matriz_confusion}
+  \renewcommand{\arraystretch}{1.15}
+  \scriptsize
+  \begin{tabular}{lcccccr}
+    \toprule
+    & \multicolumn{5}{c}{\textbf{Clase Predicha}} & \\
+    \cmidrule(lr){2-6}
+    \textbf{Clase Verdadera} & \textbf{Acné} & \textbf{Carc.} & \textbf{Lunar} & \textbf{Mel.} & \textbf{Sarna} & \textbf{Total} \\
+    \midrule
+    \textbf{Acné}            & \textbf{141} & 0   & 4   & 0   & 1   & 146 \\
+    \textbf{Carcinomas}      & 0   & \textbf{134} & 13  & 1   & 3   & 151 \\
+    \textbf{Lunar}           & 1   & 12  & \textbf{134} & 2   & 1   & 150 \\
+    \textbf{Melanoma}        & 0   & 4   & 6   & \textbf{145} & 0   & 155 \\
+    \textbf{Sarna}           & 0   & 1   & 9   & 0   & \textbf{135} & 145 \\
+    \midrule
+    \textbf{Total Predicho}  & 142 & 151 & 166 & 148 & 140 & 747 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Del análisis detallado de la matriz se extraen las siguientes observaciones relevantes:
+\begin{enumerate}
+  \item \textbf{Intersección morfológica entre Nevus y Carcinomas}: Se evidenciaron 13 carcinomas catalogados erróneamente como lunares y 12 lunares etiquetados como carcinomas. Dicha confusión podría atribuirse a patrones pigmentarios asimétricos comunes presentes en lesiones precancerosas incipientes.
+  \item \textbf{Comportamiento de la clase Lunar como sumidero}: La clase benigna \textit{Lunar} atrajo 32 falsos positivos provenientes de otras condiciones, lo cual explica su menor precisión relativa ($0{,}807$).
+  \item \textbf{Comportamiento en Melanoma}: De los 155 casos reales de melanoma maligno del conjunto de prueba, 145 fueron clasificados correctamente ($93{,}5\,\text{\%}$ de sensibilidad); los 10 restantes se asignaron a otras clases (6 a lunares benignos y 4 a carcinomas). Este nivel de falsos negativos es relevante en un contexto clínico. El servicio cognitivo Gemini está diseñado para elevar el nivel de peligro ante asimetrías sugestivas informadas en los síntomas, pero el efecto de este mecanismo sobre dicha tasa no se cuantifica en el presente informe.
+\end{enumerate}
+
+\textbf{Desempeño en el punto de operación con umbrales clínicos.} Al aplicar sobre el conjunto de prueba los umbrales derivados en validación, el modelo alcanzó para Melanoma una sensibilidad del $78{,}1\,\text{\%}$ (121 de 155 casos; IC95\,\% bootstrap entre $71{,}5\,\text{\%}$ y $84{,}4\,\text{\%}$) con una precisión del $100\,\text{\%}$ (sin falsos positivos), y para Carcinomas Epidérmicos una sensibilidad del $72{,}2\,\text{\%}$ (109 de 151 casos; IC95\,\% entre $65{,}6\,\text{\%}$ y $79{,}2\,\text{\%}$) con una precisión del $91{,}6\,\text{\%}$ (10 falsos positivos).
+\subsection{Verificación de Requisitos y Desempeño del Sistema Distribuido}
+En la Tabla~\ref{tab:matriz_trazabilidad} se documenta la verificación formal de la arquitectura mediante la trazabilidad entre requerimientos funcionales críticos, casos de uso y componentes de software.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Trazabilidad de Requerimientos Funcionales y Componentes}
+  \label{tab:matriz_trazabilidad}
+  \renewcommand{\arraystretch}{1.12}
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{p{0.75cm} >{\raggedright\arraybackslash}p{2.3cm} p{0.95cm} >{\raggedright\arraybackslash}p{3.7cm}}
+    \toprule
+    \textbf{ID} & \textbf{Requerimiento} & \textbf{Caso de Uso} & \textbf{Evidencia en Código} \\
+    \midrule
+    RF-01 & Registro e identidad demográfica & CU-01 & \texttt{Auth\allowbreak Controller.\allowbreak cs}, \texttt{register-form.\allowbreak tsx} \\
+    RF-05 & Generación de inferencia y opinión & CU-05 & \texttt{Predictions\allowbreak Controller.\allowbreak cs}, \texttt{classifier.py} \\
+    RF-06 & Persistencia segura con borrador & CU-06 & \texttt{Prediction\allowbreak Draft\allowbreak Cache.\allowbreak cs}, \texttt{Prediction\allowbreak Service.\allowbreak cs} \\
+    RF-08 & Generación de dictamen en PDF & CU-08 & \texttt{prediction-pdf.\allowbreak ts} (jsPDF client-side) \\
+    RF-09 & Revisión retrospectiva profesional & CU-09 & \texttt{Predictions\allowbreak Controller.\allowbreak Review\allowbreak Async} \\
+    RF-15 & Consulta analítica agregada (5 plantillas) & CU-13 & \texttt{Admin\allowbreak Prediction\allowbreak Data\allowbreak Controller.\allowbreak cs} \\
+    RF-16 & Exportación streaming CSV/ZIP & CU-13 & \texttt{Prediction\allowbreak Data\allowbreak Repository.\allowbreak cs}, \texttt{Csv\allowbreak Format.\allowbreak cs} \\
+    RF-18 & Explicación cognitiva con IA & CU-14 & \texttt{Analysis\allowbreak Explainer.\allowbreak py}, \texttt{Analysis\allowbreak Service.\allowbreak cs} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Durante las pruebas de esfuerzo sobre el subsistema de análisis, el backend procesó consultas agregadas sobre las 200\,000 predicciones sintéticas con tiempos de respuesta inferiores a 450 milisegundos gracias a la indexación B-tree en PostgreSQL. Las exportaciones continuas en \textit{streaming} alcanzaron el límite de seguridad de 500\,000 filas sin generar degradación por desbordamiento de memoria en el servidor.
+
+% ==============================================================================
+%  V. CONCLUSIONES Y TRABAJO A FUTURO
+% ==============================================================================
+\section{Conclusiones y Trabajo a Futuro}
+
+Al término del desarrollo del proyecto modular, se concluyó satisfactoriamente el diseño, entrenamiento, orquestación y despliegue del sistema distribuido \textbf{Tsubaki Vision}. Se articuló con éxito una solución que unifica los fundamentos de la ingeniería de software moderna, la computación distribuida de alta disponibilidad y la inteligencia artificial cognitiva.
+
+La selección de EfficientNetB3 mostró un desempeño prometedor en la clasificación dermatológica, con una exactitud del 92,2\,\% sobre el conjunto de prueba del corpus experimental (ISIC, Kaggle y Mendeley Data). Este resultado no debe extrapolarse a imágenes independientes ajenas a dicho corpus, cuyo desempeño real no fue evaluado y requiere validación adicional antes de cualquier uso fuera de un contexto meramente orientativo. La calibración post-entrenamiento mediante \textit{Temperature Scaling} ($T=0{,}70$) buscó ajustar las probabilidades del clasificador a su confianza real, aunque se optimizó sobre un subconjunto de validación del mismo corpus y no se verificó con datos externos. Por su parte, la integración de Gemini mitigó el hermetismo tradicional de los modelos de visión artificial, proporcionando a los usuarios explicaciones en prosa fundamentadas en sus síntomas reportados.
+
+En el ámbito arquitectónico, el desacoplamiento en microservicios independientes blindados por un proxy perimetral Caddy con HTTPS demostró que es viable construir entornos distribuidos altamente seguros, tolerantes a fallos y sin vulnerar la privacidad de los datos de salud, mediante el uso de contratos estrictos, cachés volátiles con hash criptográfico SHA-256 y catálogos estandarizados del INEGI.
+
+Como vertientes de \textbf{trabajo a futuro} y líneas de continuidad técnica se identificaron:
+\begin{enumerate}
+  \item \textbf{Validación externa del clasificador}: Evaluar el modelo con conjuntos de imágenes independientes y ajenos al corpus experimental, incluyendo fotografías captadas en condiciones reales de uso, para estimar su desempeño fuera de la distribución de entrenamiento.
+  \item \textbf{Ampliación del abanico patológico}: Expandir el clasificador neuronal hacia diez o más categorías de afecciones de la piel mediante la incorporación de bases dermatoscópicas adicionales.
+  \item \textbf{Explicabilidad visual mediante Grad-CAM}: Integrar mapas de calor visuales (\textit{Gradient-weighted Class Activation Mapping}) en el cliente web para que el paciente observe con precisión cuáles regiones de la lesión condicionaron la inferencia de la red.
+  \item \textbf{Protocolo de validación clínica hospitalaria}: Formalizar convenios con instituciones del sector salud público para someter la plataforma a una evaluación clínica presencial prospectiva conducida por dermatólogos colegiados.
+  \item \textbf{Soporte fuera de línea mediante Edge AI}: Evaluar la cuantización del modelo EfficientNetB3 a formatos como TensorFlow Lite u ONNX para permitir ejecuciones locales directamente en dispositivos móviles sin conectividad de datos.
+\end{enumerate}
+
+% ==============================================================================
+%  RECONOCIMIENTOS
+% ==============================================================================
+\section*{Reconocimientos}
+Los autores expresan su sincero agradecimiento al profesor Ramiro Lupercio Coronel por su invaluable asesoría, rigor metodológico y orientación técnica a lo largo del desarrollo de este Proyecto Modular. Asimismo, se reconoce el aporte de la comunidad científica del ISIC Archive, de los autores del repositorio clínico SkinDisNet en Mendeley Data (empleado para Sarna) y del autor del conjunto de datos en Kaggle (empleado para Acné), por proveer los repositorios de imágenes abiertos que fundamentaron la fase experimental de este trabajo.
+
+% ==============================================================================
+%  REFERENCIAS BIBLIOGRÁFICAS (Normas IEEE)
+% ==============================================================================
+\begin{thebibliography}{0}
+
+\bibitem{alsuwaidan2023}
+L.~AlSuwaidan, ``Deep learning based classification of dermatological disorders,'' \textit{Biomedical Engineering and Computational Biology}, vol.~14, 2023. [En línea]. Disponible: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC10392223/}
+
+\bibitem{googleEfficientnet}
+Google, ``EfficientNet [Modelo],'' \textit{Kaggle}. [En línea]. Disponible: \url{https://www.kaggle.com/models/google/efficientnet}
+
+\bibitem{tensorflow2024}
+Google, ``TensorFlow,'' [En línea]. Disponible: \url{https://www.tensorflow.org/?hl=es-419}
+
+\bibitem{isicArchive}
+International Skin Imaging Collaboration, ``ISIC Archive,'' [En línea]. Disponible: \url{https://www.isic-archive.com/}
+
+\bibitem{kapoor2025}
+D.~Kapoor \textit{et al.}, ``Convolutional neural network-based multi-classification of skin disease with fine-tuned ResNet and VGG16,'' \textit{The Open Bioinformatics Journal}, vol.~18, no.~1, Art.~e18750362387304, 2025. [En línea]. Disponible: \url{https://openbioinformaticsjournal.com/VOLUME/18/ELOCATOR/e18750362387304/FULLTEXT/}
+
+\bibitem{sultana2024}
+M.~Sultana, R.~H.~Sajib, I.~A.~Badhan, M.~Ahmed y M.~Y.~Bushra, ``SkinDisNet: A multi-class clinical images and metadata for skin disease,'' \textit{Mendeley Data}, v2, 2024, doi: 10.17632/yj3md44hxg.2. [En línea]. Disponible: \url{https://data.mendeley.com/datasets/yj3md44hxg/2}
+
+\bibitem{canipek2024}
+A.~S.~Canipek, ``Skin Diseases,'' \textit{Kaggle}, 2024. [En línea]. Disponible: \url{https://www.kaggle.com/datasets/ascanipek/skin-diseases}
+
+\end{thebibliography}
+
+\end{document}

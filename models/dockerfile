@@ -1,37 +1,49 @@
 # syntax=docker/dockerfile:1
 
-# Imagen oficial de Python 3.12
-FROM python:3.12-slim
+# ─── Stage 1: builder ─────────────────────────────────────────────────────────
+FROM python:3.12-slim AS builder
 
-# Variables de entorno
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# Directorio de trabajo
-WORKDIR /app
+WORKDIR /build
 
-# Dependencias necesarias para TensorFlow y Pillow
+# Herramientas de compilación sólo necesarias para construir wheels de Python
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     gcc \
     g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt .
+RUN python -m pip install --upgrade pip && \
+    pip install -r requirements.txt
+
+# ─── Stage 2: runner ──────────────────────────────────────────────────────────
+FROM python:3.12-slim AS runner
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /app
+
+# Sólo librerías de runtime necesarias para TensorFlow, Pillow y healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgl1 \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Usuario sin privilegios para ejecutar la API.
+# Usuario sin privilegios para ejecutar la API
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin appuser
 
-# Copiar únicamente los requirements primero
-COPY --chown=appuser:appuser requirements.txt .
-
-# Actualizar pip e instalar dependencias
-RUN python -m pip install --upgrade pip && \
-    pip install -r requirements.txt
-
-# Copiar el resto del proyecto
+# Copiar entorno virtual precompilado y código fuente
+COPY --from=builder --chown=appuser:appuser /opt/venv /opt/venv
 COPY --chown=appuser:appuser . .
 
 RUN chmod +x docker-entrypoint.sh

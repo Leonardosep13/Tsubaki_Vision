@@ -47,7 +47,7 @@ Aplicación compuesta por tres servicios independientes:
 
 | Servicio | Tecnología | Puerto | Responsabilidad |
 |---|---|---|---|
-| [`backend`](docs/backend.md) | .NET 10 / ASP.NET Core | 8080 | Auth, perfiles, historial de predicciones, revisión profesional, plantillas de análisis y CSV (admin), orquestación hacia `models` y Supabase Storage |
+| [`backend`](docs/backend.md) | .NET 10 / ASP.NET Core | 5217 | Auth, perfiles, historial de predicciones, revisión profesional, plantillas de análisis y CSV (admin), orquestación hacia `models` y Supabase Storage |
 | [`frontend`](docs/frontend.md) | Next.js 15 / npm | 3000 | UI, sesión de usuario, consumo del `backend`, vista Consulta de predicciones (admin) |
 | [`models`](docs/models.md) | Python 3.12 / FastAPI + TensorFlow | 8000 | Inferencia del clasificador de imágenes + generación de opinión con Gemini |
 
@@ -229,7 +229,7 @@ docker compose down
 cd backend
 dotnet restore
 dotnet run
-# → http://localhost:8080
+# → http://localhost:5217
 ```
 
 ### 2 · Frontend

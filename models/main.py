@@ -23,15 +23,22 @@ analysis_explainer = AnalysisExplainer()
 
 logger = logging.getLogger("uvicorn.error")
 
-# Clave compartida con el backend. Si no se define, la autenticación queda desactivada (sólo desarrollo).
+# Clave compartida con el backend. Obligatoria fuera de desarrollo (ENVIRONMENT=development).
 API_KEY = os.getenv("MODELS_API_KEY", "")
 PUBLIC_PATHS = {"/health"}
+
+
+def _is_development_env() -> bool:
+    return os.getenv("ENVIRONMENT", "").strip().lower() in {"development", "dev", "local"}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not API_KEY:
-        logger.warning("MODELS_API_KEY no definida: el servicio acepta peticiones sin autenticar.")
+        if _is_development_env():
+            logger.warning("MODELS_API_KEY no definida: autenticación desactivada en modo desarrollo.")
+        else:
+            raise RuntimeError("MODELS_API_KEY es obligatoria fuera del entorno de desarrollo.")
     try:
         classifier.load()
         logger.info("Modelo cargado exitosamente")
@@ -45,10 +52,14 @@ app = FastAPI(title=settings.api_title, version=settings.api_version, lifespan=l
 
 @app.middleware("http")
 async def require_api_key(request: Request, call_next):
-    if API_KEY and request.url.path not in PUBLIC_PATHS:
-        provided = request.headers.get("X-API-Key", "")
-        if not hmac.compare_digest(provided.encode(), API_KEY.encode()):
-            return JSONResponse(status_code=401, content={"detail": "API key inválida"})
+    if request.url.path not in PUBLIC_PATHS:
+        if not API_KEY:
+            if not _is_development_env():
+                return JSONResponse(status_code=503, content={"detail": "MODELS_API_KEY no configurada"})
+        else:
+            provided = request.headers.get("X-API-Key", "")
+            if not hmac.compare_digest(provided.encode(), API_KEY.encode()):
+                return JSONResponse(status_code=401, content={"detail": "API key inválida"})
     return await call_next(request)
 
 
