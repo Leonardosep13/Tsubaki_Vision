@@ -8,7 +8,7 @@ namespace backend.Services
     /// Reutiliza la explicacion de un resumen ya consultado (mismo contenido = misma llave) para no
     /// repetir llamadas a Gemini: ahorra costo y latencia. Cache propia con tope de entradas.
     /// </summary>
-    public sealed class AnalysisExplanationCache : IDisposable
+    public sealed class AnalysisExplanationCache : IAnalysisExplanationCache, IDisposable
     {
         private static readonly TimeSpan Lifetime = TimeSpan.FromHours(6);
 
