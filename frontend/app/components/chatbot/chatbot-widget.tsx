@@ -18,6 +18,10 @@ const SUGGESTIONS = [
   "¿Qué es la revisión profesional?",
   "¿Qué significa el nivel de riesgo?",
   "¿Puedo usar la app sin registrarme?",
+  "¿Dónde puedo ver mis resultados?",
+  "¿Cómo puedo mejorar la calidad de mis fotos?",
+  "¿Qué es Tsubaki Vision?",
+  "¿Cómo funciona la inteligencia artificial de la app?",
 ];
 
 const WELCOME_MESSAGE: ChatTurn = {
