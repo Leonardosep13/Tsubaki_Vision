@@ -67,7 +67,6 @@ function formatDate(value: string): string {
 const CORAL = "#E36B52";
 const CORAL_DARK = "#C8503A";
 const INK = "#241713";
-const MUTED = "#8A7A76";
 const TINT = "#FBE9E4";
 const HAIRLINE = "#EFDDD8";
 

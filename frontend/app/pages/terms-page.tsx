@@ -82,7 +82,7 @@ export function TermsPage() {
           title: "Limitación de responsabilidad",
           content: (
             <p>
-              Tsubaki Vision se ofrece "tal cual" y sin garantías de ningún
+              Tsubaki Vision se ofrece &ldquo;tal cual&rdquo; y sin garantías de ningún
               tipo, ya sean expresas o implícitas. No somos responsables de
               decisiones clínicas tomadas con base en los resultados de la
               plataforma. No garantizamos disponibilidad continua del servicio
