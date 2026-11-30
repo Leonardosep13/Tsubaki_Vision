@@ -23,17 +23,7 @@ Aplicación full-stack de apoyo a la orientación dermatológica: recibe una ima
 | `models` | Python 3.12 / FastAPI + TensorFlow | 8000 | Inferencia CNN (`.keras`) y explicaciones/chat con Google Gemini |
 | `redis` + `migrations` | Redis 7 / EF Core `MigrationRunner` | 6379 | Caché distribuida (`IDistributedCache`) y migraciones atómicas en Postgres |
 
-```mermaid
-flowchart LR
-    U[Usuario] -->|HTTPS 443| ING[NGINX Ingress + TLS]
-    ING -->|/*| FE[frontend :3000]
-    ING -->|/api/*| BE[backend :5217]
-    BE -->|X-API-Key :8000| ML[models :8000]
-    BE -->|IDistributedCache :6379| RD[Redis]
-    BE -->|Postgres + Auth + Storage| SB[(Supabase)]
-    FE -->|Auth directa| SB
-    ML -->|Gemini API| GM[Google Gemini]
-```
+![Arquitectura de microservicios en AKS](docs/images/arquitectura-aks.png)
 
 ---
 
