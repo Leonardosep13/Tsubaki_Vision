@@ -82,9 +82,9 @@ jobs:
       - name: Run pytest
         run: pytest
 
-  build-and-deploy:
-    name: Build, Push & Deploy to AKS
-    needs: [test-backend, test-frontend, test-models]
+  build-backend:
+    name: Build & Push Backend
+    needs: [test-backend]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -103,22 +103,90 @@ jobs:
       - name: Login to ACR
         run: az acr login --name ${{ env.ACR_NAME }}
 
-      - name: Build and Push Docker Images
+      - name: Build and Push Backend
         run: |
           TAG=${{ github.sha }}
-
           docker build -t ${{ env.ACR_LOGIN_SERVER }}/tsubaki-backend:$TAG ./backend
           docker push ${{ env.ACR_LOGIN_SERVER }}/tsubaki-backend:$TAG
 
+  build-models:
+    name: Build & Push Models
+    needs: [test-models]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/julia
+          df -h
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Login to ACR
+        run: az acr login --name ${{ env.ACR_NAME }}
+
+      - name: Build and Push Models
+        run: |
+          TAG=${{ github.sha }}
           docker build -t ${{ env.ACR_LOGIN_SERVER }}/tsubaki-models:$TAG -f ./models/dockerfile ./models
           docker push ${{ env.ACR_LOGIN_SERVER }}/tsubaki-models:$TAG
 
+  build-frontend:
+    name: Build & Push Frontend
+    needs: [test-frontend]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Login to ACR
+        run: az acr login --name ${{ env.ACR_NAME }}
+
+      - name: Build and Push Frontend
+        run: |
+          TAG=${{ github.sha }}
           docker build -t ${{ env.ACR_LOGIN_SERVER }}/tsubaki-frontend:$TAG \
             --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" \
             --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}" \
             --build-arg NEXT_PUBLIC_API_URL="" \
             ./frontend
           docker push ${{ env.ACR_LOGIN_SERVER }}/tsubaki-frontend:$TAG
+
+  deploy:
+    name: Deploy to AKS
+    needs: [build-backend, build-models, build-frontend]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Set AKS Context
         uses: azure/aks-set-context@v4
