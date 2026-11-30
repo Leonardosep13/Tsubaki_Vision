@@ -17,6 +17,7 @@ const SUGGESTIONS = [
   "¿Cómo uso el historial?",
   "¿Qué es la revisión profesional?",
   "¿Qué significa el nivel de riesgo?",
+  "¿Puedo usar la app sin registrarme?",
 ];
 
 const WELCOME_MESSAGE: ChatTurn = {
