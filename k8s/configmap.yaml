@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tsubaki-config
+  namespace: tsubaki
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  FASTAPI_BASE_URL: "http://models-svc:8000"
+  FRONTEND_ORIGINS: "https://tzubaki.yves.moe"
+  AllowedHosts: "*"
+  PREDICTION_DATA_TABLE_PREFIX: ""

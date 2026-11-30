@@ -50,7 +50,7 @@ flowchart LR
 En tu máquina local o entorno de CI/CD:
 
 - [Azure CLI (`az`)](https://learn.microsoft.com/es-es/cli/azure/install-azure-cli) autenticado (`az login`).
-- [`kubectl`](https://kubernetes.io/docs/tasks/tools/) y [`helm`](https://helm.sh/docs/intro/install/).
+- [`kubectl`](https://kubernetes.io/docs/tasks/tools/) y [`helm`](https://helm.sh/docs/intro/install/) (en **Azure Cloud Shell** ya vienen preinstalados; en Ubuntu/Debian local puedes instalarlos con `az aks install-cli` y `curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash`).
 - Docker Engine con soporte de `buildx` (o usar `az acr build` para construir directamente en Azure).
 - El archivo del modelo entrenado en `models/model/derma_classifier_best.keras`.
 - Credenciales de **Supabase** (Postgres, Auth, Storage) y **Google Gemini API Key**.
@@ -75,11 +75,20 @@ export DOMAIN="tsubaki.tudominio.com" # dominio público para TLS
 >   ```bash
 >   az vm list-usage --location $LOCATION -o table
 >   az vm list-skus --location $LOCATION --resource-type virtualMachines \
->     --query "[?contains(name,'Standard_B2ms') || contains(name,'Standard_D2s')].name" -o table
+>     --query "[?contains(name,'Standard_B2s_v2') || contains(name,'Standard_B2as_v2') || contains(name,'Standard_D2s_v5')].name" -o table
 >   ```
 > - **Sin GPU:** Las VMs con GPU (`NC`/`ND`) tienen cuota `0` en el plan Student; el servicio `models` correrá en CPU.
 
 ### 3.1 Resource Group y Container Registry (ACR)
+
+> **Nota para suscripciones nuevas o Azure for Students:** Si es la primera vez que usas estos servicios en la suscripción, registra primero los proveedores de recursos necesarios para evitar errores `MissingSubscriptionRegistration`:
+> ```bash
+> az provider register --namespace Microsoft.ContainerRegistry --wait
+> az provider register --namespace Microsoft.ContainerService --wait
+> az provider register --namespace Microsoft.Network --wait
+> az provider register --namespace Microsoft.Compute --wait
+> az provider register --namespace Microsoft.Storage --wait
+> ```
 
 ```bash
 az group create --name $RG --location $LOCATION
@@ -94,7 +103,7 @@ az acr create \
 
 ### 3.2 Clúster AKS conectado al ACR
 
-Usamos **2 nodos `Standard_B2ms`** (2 vCPUs y 8 GiB de RAM cada uno = **4 vCPUs totales**, dentro de la cuota Student, y suficiente RAM por nodo para TensorFlow) con `--network-policy azure` para que las `NetworkPolicy` tengan efecto:
+Usamos **2 nodos `Standard_B2s_v2`** (2 vCPUs y 8 GiB de RAM cada uno = **4 vCPUs totales**, dentro de la cuota Student, y suficiente RAM por nodo para TensorFlow) con `--network-policy azure` para que las `NetworkPolicy` tengan efecto:
 
 ```bash
 az aks create \
@@ -102,8 +111,8 @@ az aks create \
   --name $AKS_NAME \
   --location $LOCATION \
   --node-count 2 \
-  --node-vm-size Standard_B2ms \
-  --os-disk-size-gb 64 \
+  --node-vm-size Standard_B2s_v2 \
+  --node-osdisk-size 64 \
   --network-plugin azure \
   --network-policy azure \
   --enable-managed-identity \
@@ -111,7 +120,7 @@ az aks create \
   --generate-ssh-keys
 ```
 
-> **Alternativa de VM:** Si `Standard_B2ms` no aparece disponible en tu suscripción para `chilecentral`, sustitúyelo por `Standard_D2s_v5` o `Standard_D2s_v3` (también de 2 vCPUs y 8 GiB de RAM). Evita nodos de 4 GiB de RAM (`Standard_B2s`), ya que tras la reserva del sistema de AKS no quedaría memoria suficiente para el pod de `models`.
+> **Alternativa de VM:** Si `Standard_B2s_v2` no aparece disponible en tu suscripción para `chilecentral`, sustitúyelo por `Standard_B2as_v2` o `Standard_D2s_v5` (también de 2 vCPUs y 8 GiB de RAM). Evita nodos de 4 GiB de RAM (`Standard_B2ls_v2` o `Standard_B2s` v1), ya que tras la reserva del sistema de AKS no quedaría memoria suficiente para el pod de `models`.
 
 > **Ahorro de crédito Student:** Cuando no estés usando el clúster, puedes pausarlo para no consumir crédito de cómputo:
 > ```bash
@@ -142,6 +151,13 @@ kubectl get nodes
 ---
 
 ## 4. Construir y subir las imágenes a ACR
+
+> **Importante (Azure Cloud Shell vs. PC local):** **Azure Cloud Shell no tiene un daemon de Docker**, por lo que `az acr login`, `docker build` y `docker push` fallarán si los ejecutas ahí. Ejecuta esta sección **desde tu máquina local** (dentro de la raíz del repositorio, donde ya tienes Docker y el modelo `.keras`), iniciando sesión primero con `az login` y exportando `ACR_NAME`:
+> ```bash
+> az login
+> export ACR_NAME="tsubakiacr27233" # el mismo nombre que usaste en el paso 3.1
+> ```
+> *(Alternativa sin Docker local: usar `az acr build --registry $ACR_NAME --image <imagen>:$TAG ...` para compilar directamente en Azure.)*
 
 Inicia sesión en el registro:
 
@@ -188,6 +204,8 @@ docker push $ACR_LOGIN_SERVER/tsubaki-frontend:$TAG
 
 ## 5. Instalar Ingress Controller y TLS (cert-manager)
 
+> **Nota:** Si ejecutaste la sección 3 en Cloud Shell y ahora estás en tu máquina local, vuelve a ejecutar `az aks get-credentials --resource-group $RG --name $AKS_NAME --overwrite-existing` en tu terminal local (con `RG` y `AKS_NAME` definidos) para que `kubectl` y `helm` apunten al clúster.
+
 ### 5.1 NGINX Ingress Controller
 
 ```bash
@@ -197,6 +215,7 @@ helm repo update
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
   --namespace ingress-nginx --create-namespace \
   --set controller.allowSnippetAnnotations=true \
+  --set controller.config.annotations-risk-level=Critical \
   --set controller.service.annotations."service\.beta\.kubernetes\.io/azure-load-balancer-health-probe-request-path"=/healthz
 ```
 
@@ -208,6 +227,10 @@ kubectl get svc ingress-nginx-controller -n ingress-nginx -w
 
 ### 5.2 cert-manager (Let's Encrypt automático)
 
+> **Si usas Cloudflare:** antes de continuar, deja el registro `A` en modo **DNS only (nube gris)** hasta que el certificado quede emitido (`READY = True`). Después podrás volver a activar el proxy (nube naranja) usando **SSL/TLS → Full (strict)** en Cloudflare.
+
+Instala `cert-manager` y espera a que sus pods (incluido el `webhook`) estén listos:
+
 ```bash
 helm repo add jetstack https://charts.jetstack.io
 helm repo update
@@ -215,11 +238,16 @@ helm repo update
 helm upgrade --install cert-manager jetstack/cert-manager \
   --namespace cert-manager --create-namespace \
   --set crds.enabled=true
+
+kubectl rollout status deployment/cert-manager-webhook -n cert-manager --timeout=120s
 ```
 
-Crea el `ClusterIssuer` para producción (`k8s/cluster-issuer.yaml`):
+Crea la carpeta `k8s/` (si aún no existe) y genera el manifiesto del `ClusterIssuer` en `k8s/cluster-issuer.yaml`, **cambiando `tu-correo@tudominio.com` por tu correo real** (Let's Encrypt lo usa para avisos de vencimiento):
 
-```yaml
+```bash
+mkdir -p k8s
+
+cat << 'EOF' > k8s/cluster-issuer.yaml
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -227,17 +255,21 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: tu-correo@tudominio.com
+    email: jaime.rios5609@alumnos.udg.mx
     privateKeySecretRef:
       name: letsencrypt-prod
     solvers:
       - http01:
           ingress:
             class: nginx
+EOF
 ```
+
+Aplica el `ClusterIssuer` y verifica que aparezca con `READY = True`:
 
 ```bash
 kubectl apply -f k8s/cluster-issuer.yaml
+kubectl get clusterissuer letsencrypt-prod
 ```
 
 ---
@@ -276,15 +308,18 @@ echo "MODELS_API_KEY=$MODELS_API_KEY"
 echo "REDIS_PASSWORD=$REDIS_PASSWORD"
 ```
 
-> **Nota sobre Supabase:** El backend valida los JWT usando el endpoint JWKS de `SUPABASE_URL` (`/auth/v1`) y usa los nombres de bucket `"profile-pictures"` y `"predictions"` definidos en `SupabaseStorageService.cs`, por lo que `SUPABASE_JWT_SECRET`, `SUPABASE_STORAGE_BUCKET` y `SUPABASE_STORAGE_BUCKET_PREDICTIONS` no son necesarios en el secreto.
+> **Nota sobre Supabase:**
+> - El backend valida los JWT usando el endpoint JWKS de `SUPABASE_URL` (`/auth/v1`) y usa los nombres de bucket `"profile-pictures"` y `"predictions"` definidos en `SupabaseStorageService.cs`, por lo que `SUPABASE_JWT_SECRET`, `SUPABASE_STORAGE_BUCKET` y `SUPABASE_STORAGE_BUCKET_PREDICTIONS` no son necesarios en el secreto.
+> - En proyectos recientes de Supabase, el host directo `db.<ref>.supabase.co` suele ser **solo IPv6** (y AKS usa IPv4 por defecto). Si al conectar desde AKS falla la resolución/conexión, usa los datos del **Session Pooler** de Supabase (botón **Connect → Session pooler**): `DB_HOST="aws-0-<region>.pooler.supabase.com"`, `DB_PORT="5432"` y `DB_USER="postgres.<ref>"`.
 
 > **Recomendación de producción:** En lugar de `kubectl create secret`, considera usar [Azure Key Vault Provider for Secrets Store CSI Driver](https://learn.microsoft.com/es-es/azure/aks/csi-secrets-store-driver) para gestionar secretos con rotación automática, auditoría y cifrado en reposo.
 
 ### 6.2 ConfigMap (`tsubaki-config`)
 
-Crea `k8s/configmap.yaml`:
+Crea y aplica `k8s/configmap.yaml` (asegúrate de tener definido `$DOMAIN`, o reemplaza `$DOMAIN` por tu dominio):
 
-```yaml
+```bash
+cat << EOF > k8s/configmap.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -293,9 +328,12 @@ metadata:
 data:
   ASPNETCORE_ENVIRONMENT: "Production"
   FASTAPI_BASE_URL: "http://models-svc:8000"
-  FRONTEND_ORIGINS: "https://tsubaki.tudominio.com"
-  AllowedHosts: "tsubaki.tudominio.com;localhost"
+  FRONTEND_ORIGINS: "https://${DOMAIN}"
+  AllowedHosts: "${DOMAIN};localhost"
   PREDICTION_DATA_TABLE_PREFIX: ""
+EOF
+
+kubectl apply -f k8s/configmap.yaml
 ```
 
 > **Alternativa gestionada (Azure Cache for Redis):** Si prefieres usar Azure Cache for Redis en lugar del pod `redis`, actualiza `REDIS_CONNECTION` dentro de `tsubaki-secrets` a `<nombre>.redis.cache.windows.net:6380,password=<clave>,ssl=True,abortConnect=False` y omite el manifiesto de `redis`.
@@ -304,11 +342,20 @@ data:
 
 ## 7. Manifiestos de Kubernetes
 
-Reemplaza `<ACR_LOGIN_SERVER>` y `<TAG>` (por ejemplo `tsubakiacr1234.azurecr.io` y `v1.0.0`) en los archivos siguientes.
+Asegúrate de tener exportadas las variables `ACR_LOGIN_SERVER`, `TAG` y `DOMAIN` antes de generar los archivos (en la sección 8 se aplican en orden con `kubectl apply`):
+
+```bash
+export ACR_NAME="<tu-acr-name>"         # el mismo nombre que usaste en el paso 3.1
+export ACR_LOGIN_SERVER=$(az acr show --name $ACR_NAME --query loginServer -o tsv)
+export TAG="v1.0.0"
+export DOMAIN="tsubaki.tudominio.com"   # reemplaza por tu dominio real
+mkdir -p k8s
+```
 
 ### 7.1 `k8s/redis.yaml`
 
-```yaml
+```bash
+cat << 'EOF' > k8s/redis.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -379,13 +426,15 @@ spec:
   ports:
     - port: 6379
       targetPort: 6379
+EOF
 ```
 
 ### 7.2 `k8s/migrations-job.yaml`
 
 Ejecuta las migraciones EF Core de forma atómica antes de levantar o actualizar el backend:
 
-```yaml
+```bash
+cat << EOF > k8s/migrations-job.yaml
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -399,7 +448,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrations
-          image: <ACR_LOGIN_SERVER>/tsubaki-migrations:<TAG>
+          image: ${ACR_LOGIN_SERVER}/tsubaki-migrations:${TAG}
           envFrom:
             - secretRef:
                 name: tsubaki-secrets
@@ -410,11 +459,13 @@ spec:
             limits:
               cpu: "500m"
               memory: "256Mi"
+EOF
 ```
 
 ### 7.3 `k8s/models.yaml`
 
-```yaml
+```bash
+cat << EOF > k8s/models.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -447,7 +498,7 @@ spec:
       #   agentpool: gpupool
       containers:
         - name: models
-          image: <ACR_LOGIN_SERVER>/tsubaki-models:<TAG>
+          image: ${ACR_LOGIN_SERVER}/tsubaki-models:${TAG}
           ports:
             - containerPort: 8000
           env:
@@ -503,13 +554,15 @@ spec:
   ports:
     - port: 8000
       targetPort: 8000
+EOF
 ```
 
 ### 7.4 `k8s/backend.yaml`
 
 Con Redis y las migraciones separadas, `backend` puede escalar horizontalmente a múltiples réplicas:
 
-```yaml
+```bash
+cat << EOF > k8s/backend.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -527,7 +580,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: <ACR_LOGIN_SERVER>/tsubaki-backend:<TAG>
+          image: ${ACR_LOGIN_SERVER}/tsubaki-backend:${TAG}
           ports:
             - containerPort: 5217
           envFrom:
@@ -577,11 +630,13 @@ spec:
   ports:
     - port: 5217
       targetPort: 5217
+EOF
 ```
 
 *(Opcional)* Auto-escalado horizontal (`k8s/backend-hpa.yaml`):
 
-```yaml
+```bash
+cat << 'EOF' > k8s/backend-hpa.yaml
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -601,11 +656,13 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70
+EOF
 ```
 
 ### 7.5 `k8s/frontend.yaml`
 
-```yaml
+```bash
+cat << EOF > k8s/frontend.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -623,7 +680,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: <ACR_LOGIN_SERVER>/tsubaki-frontend:<TAG>
+          image: ${ACR_LOGIN_SERVER}/tsubaki-frontend:${TAG}
           ports:
             - containerPort: 3000
           securityContext:
@@ -673,13 +730,15 @@ spec:
   ports:
     - port: 3000
       targetPort: 3000
+EOF
 ```
 
 ### 7.6 `k8s/ingress.yaml`
 
 Configura el límite de subida de 12 MB y timeout de 90 s (equivalentes al `Caddyfile`):
 
-```yaml
+```bash
+cat << EOF > k8s/ingress.yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -703,10 +762,10 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - tsubaki.tudominio.com
+        - ${DOMAIN}
       secretName: tsubaki-tls
   rules:
-    - host: tsubaki.tudominio.com
+    - host: ${DOMAIN}
       http:
         paths:
           - path: /api
@@ -723,13 +782,15 @@ spec:
                 name: frontend-svc
                 port:
                   number: 3000
+EOF
 ```
 
 ### 7.7 `k8s/network-policies.yaml` (aislamiento interno)
 
 Aplica una política por defecto que deniega todo el tráfico ingress, y luego permite explícitamente solo las conexiones necesarias:
 
-```yaml
+```bash
+cat << 'EOF' > k8s/network-policies.yaml
 # ── Denegar todo el tráfico ingress por defecto ──────────────────────────────
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -808,13 +869,15 @@ spec:
       ports:
         - protocol: TCP
           port: 6379
+EOF
 ```
 
 ### 7.8 `k8s/pdb.yaml` (`PodDisruptionBudget`)
 
 Garantiza al menos una réplica disponible de `backend` y `frontend` durante mantenimientos o drenado de nodos en AKS:
 
-```yaml
+```bash
+cat << 'EOF' > k8s/pdb.yaml
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -836,6 +899,7 @@ spec:
   selector:
     matchLabels:
       app: frontend
+EOF
 ```
 
 ---
@@ -858,7 +922,7 @@ kubectl wait --for=condition=complete --timeout=180s job/ef-migrations-v1 -n tsu
 ```bash
 kubectl apply -f k8s/models.yaml
 kubectl apply -f k8s/backend.yaml
-kubectl apply -f k8s/backend-hpa.yaml
+kubectl apply -f k8s/backend-hpa.yaml   # opcional (solo si lo creaste en 7.4)
 kubectl apply -f k8s/frontend.yaml
 kubectl apply -f k8s/network-policies.yaml
 kubectl apply -f k8s/pdb.yaml

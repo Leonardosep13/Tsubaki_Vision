@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: models
+  namespace: tsubaki
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # En clústeres pequeños (plan Student), si el 2.º nodo no tiene 2.5 GiB libres
+      # durante una actualización, cambia maxUnavailable a 1 y maxSurge a 0.
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: models
+  template:
+    metadata:
+      labels:
+        app: models
+    spec:
+      # ── Descomenta si usas el node pool con GPU (ver sección 3.2) ──
+      # tolerations:
+      #   - key: sku
+      #     operator: Equal
+      #     value: gpu
+      #     effect: NoSchedule
+      # nodeSelector:
+      #   agentpool: gpupool
+      containers:
+        - name: models
+          image: tsubakiacr27233.azurecr.io/tsubaki-models:v1.0.0
+          ports:
+            - containerPort: 8000
+          env:
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tsubaki-secrets
+                  key: GOOGLE_API_KEY
+            - name: MODELS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tsubaki-secrets
+                  key: MODELS_API_KEY
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "2560Mi"
+            limits:
+              cpu: "1500m"
+              memory: "5Gi"
+              # Descomenta si usas node pool con GPU (Pay-As-You-Go):
+              # nvidia.com/gpu: 1
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: models-svc
+  namespace: tsubaki
+spec:
+  selector:
+    app: models
+  ports:
+    - port: 8000
+      targetPort: 8000

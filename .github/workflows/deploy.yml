@@ -1,0 +1,133 @@
+name: Test, Build & Deploy to AKS
+
+on:
+  push:
+    branches:
+      - main
+      - deploy/kubernetes
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  ACR_NAME: tsubakiacr27233
+  ACR_LOGIN_SERVER: tsubakiacr27233.azurecr.io
+  AKS_CLUSTER_NAME: tsubaki-aks
+  K8S_NAMESPACE: tsubaki
+
+jobs:
+  test-backend:
+    name: Backend Tests (.NET 10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore & Test
+        run: dotnet test backend/backend.Tests/backend.Tests.csproj --configuration Release
+
+  test-frontend:
+    name: Frontend Lint & Tests (Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "yarn"
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Enable Corepack & Install
+        run: |
+          corepack enable
+          yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Run Tests
+        run: yarn test
+
+  test-models:
+    name: Models Tests (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: models
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: models/requirements.txt
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run pytest
+        run: pytest
+
+  build-and-deploy:
+    name: Build, Push & Deploy to AKS
+    needs: [test-backend, test-frontend, test-models]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Login to ACR
+        run: az acr login --name ${{ env.ACR_NAME }}
+
+      - name: Build and Push Docker Images
+        run: |
+          TAG=${{ github.sha }}
+
+          docker build -t ${{ env.ACR_LOGIN_SERVER }}/tsubaki-backend:$TAG ./backend
+          docker push ${{ env.ACR_LOGIN_SERVER }}/tsubaki-backend:$TAG
+
+          docker build -t ${{ env.ACR_LOGIN_SERVER }}/tsubaki-models:$TAG -f ./models/dockerfile ./models
+          docker push ${{ env.ACR_LOGIN_SERVER }}/tsubaki-models:$TAG
+
+          docker build -t ${{ env.ACR_LOGIN_SERVER }}/tsubaki-frontend:$TAG \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL="${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" \
+            --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}" \
+            --build-arg NEXT_PUBLIC_API_URL="" \
+            ./frontend
+          docker push ${{ env.ACR_LOGIN_SERVER }}/tsubaki-frontend:$TAG
+
+      - name: Set AKS Context
+        uses: azure/aks-set-context@v4
+        with:
+          resource-group: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          cluster-name: ${{ env.AKS_CLUSTER_NAME }}
+
+      - name: Deploy to AKS
+        run: |
+          TAG=${{ github.sha }}
+          kubectl set image deployment/backend backend=${{ env.ACR_LOGIN_SERVER }}/tsubaki-backend:$TAG -n ${{ env.K8S_NAMESPACE }}
+          kubectl set image deployment/models models=${{ env.ACR_LOGIN_SERVER }}/tsubaki-models:$TAG -n ${{ env.K8S_NAMESPACE }}
+          kubectl set image deployment/frontend frontend=${{ env.ACR_LOGIN_SERVER }}/tsubaki-frontend:$TAG -n ${{ env.K8S_NAMESPACE }}
+
+          kubectl rollout status deployment/backend -n ${{ env.K8S_NAMESPACE }} --timeout=180s
+          kubectl rollout status deployment/models -n ${{ env.K8S_NAMESPACE }} --timeout=300s
+          kubectl rollout status deployment/frontend -n ${{ env.K8S_NAMESPACE }} --timeout=180s
